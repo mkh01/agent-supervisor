@@ -39,7 +39,7 @@ if(typeof module!=='undefined')module.exports={collectReplies,excerpt,replyOrder
 let inbox
 function inboxButton(s){
   const count=s.agents.filter(a=>unread(s,a)).length
-  return btn('inbox','inbox','Antworten'+(count?' <span class="newBadge">'+count+' neu</span>':''),'openInbox','data-s="'+s.id+'"')
+  return btn('inbox','inbox',tr('Antworten')+(count?' <span class="newBadge">'+count+' '+tr('neu')+'</span>':''),'openInbox','data-s="'+s.id+'"')
 }
 function inboxRows(){
   const {rows,filter}=inbox
@@ -48,21 +48,21 @@ function inboxRows(){
 function replyPreview(row){
   const a=row.a
   if(a.ask?.interview)return JSON.parse(a.ask.input).questions.map(q=>q.question).join(' ')
-  if(a.ask)return a.ask.name+' · Freigabe erforderlich'
+  if(a.ask)return a.ask.name+' · '+tr('Freigabe erforderlich')
   if(a.interview?.kind==='questions')return a.interview.items.map(q=>q.question).join(' ')
   if(a.interview?.kind==='choice')return a.interview.prompt
-  return a.waitingQuestion||excerpt(row.replies.at(-1)?.text||a.preview||'')||'Kein Textbericht verfügbar.'
+  return a.waitingQuestion||excerpt(row.replies.at(-1)?.text||a.preview||'')||tr('Kein Textbericht verfügbar.')
 }
 function replyRow(r){
   const {a,replies}=r
   const attrs='data-a="'+esc(a.id)+'"'
   const fresh=r.at>(seen()[inbox.id+'/'+a.id]||0)
-  const openAction=a.ask&&!a.ask.interview?'Prüfen':pendingReply(a)?'Antworten':'Chat'
-  const blocks=replies.slice().reverse().map(m=>'<section><small>'+(m.report?'Abschlussbericht':m.question?'Rückfrage':'Antwort')+' · '+date(m.ts)+'</small><div>'+esc(m.text)+'</div></section>')
-  const body=(blocks[0]||'')+(blocks.length>1?'<details data-agent="older/'+esc(a.id)+'"><summary>'+I('chevron-right',16)+'<span>Frühere Beiträge · '+(blocks.length-1)+'</span></summary>'+blocks.slice(1).join('')+'</details>':'')
+  const openAction=a.ask&&!a.ask.interview?tr('Prüfen'):pendingReply(a)?tr('Antwort geben'):'Chat'
+  const blocks=replies.slice().reverse().map(m=>'<section><small>'+(m.report?tr('Abschlussbericht'):m.question?tr('Rückfrage'):tr('Antwort'))+' · '+date(m.ts)+'</small><div>'+esc(m.text)+'</div></section>')
+  const body=(blocks[0]||'')+(blocks.length>1?'<details data-agent="older/'+esc(a.id)+'"><summary>'+I('chevron-right',16)+'<span>'+tr('Frühere Beiträge')+' · '+(blocks.length-1)+'</span></summary>'+blocks.slice(1).join('')+'</details>':'')
   return '<article class="replyCard '+(fresh?'fresh':'')+'">'+
     '<div class="replyTop">'+status(a)+'<b class="truncate grow" title="'+esc(title(a))+'">'+esc(title(a))+'</b><small>'+date(r.at||a.last||data.now)+'</small>'+
-      (fresh?btn('readOne','check','','square sky',attrs+' title="Als gelesen markieren" aria-label="Als gelesen markieren · '+esc(title(a))+'"'):'')+
+      (fresh?btn('readOne','check','','square sky',attrs+' title="'+tr('Als gelesen markieren')+'" aria-label="'+tr('Als gelesen markieren')+' · '+esc(title(a))+'"'):'')+
       btn('replyChat','message-square',openAction,'replyChat',attrs)+'</div>'+
     (body?'<details data-agent="'+esc(a.id)+'"><summary>'+I('chevron-right',16)+'<span>'+esc(replyPreview(r))+'</span></summary><div class="replyText">'+body+'</div></details>':'<div class="shortReply">'+esc(replyPreview(r))+'</div>')+'</article>'
 }
@@ -77,17 +77,17 @@ function drawInbox(){
   const tab=(key,name,count)=>btn('inboxFilter',null,name+' '+count,inbox.filter===key?'sel':'','data-filter="'+key+'" aria-pressed="'+(inbox.filter===key)+'"')
   const box=$('#replyList'),top=box.scrollTop
   const expanded=new Set([...box.querySelectorAll('details[open]')].map(e=>e.dataset.agent))
-  put('#replyTabs',tab('new','Neu',unreadCount)+tab('all','Alle',rows.length)+(pending?tab('pending','Eingabe',pending):''))
+  put('#replyTabs',tab('new',tr('Neu'),unreadCount)+tab('all',tr('Alle'),rows.length)+(pending?tab('pending',tr('Eingabe'),pending):''))
   const n=list.filter(fresh).length
-  put('#replyMark',n?btn('readAll','check-check',n===unreadCount?'Alle als gelesen markieren':'Auswahl als gelesen markieren','link'):'<small class="mint">'+I('check-check',16)+' Gelesen</small>')
-  put('#replyList',list.map(replyRow).join('')||'<p class="hint">Keine neuen Antworten.</p>')
+  put('#replyMark',n?btn('readAll','check-check',n===unreadCount?tr('Alle als gelesen markieren'):tr('Auswahl als gelesen markieren'),'link'):'<small class="mint">'+I('check-check',16)+' '+tr('Gelesen')+'</small>')
+  put('#replyList',list.map(replyRow).join('')||'<p class="hint">'+tr('Keine neuen Antworten.')+'</p>')
   for(const el of box.querySelectorAll('details'))el.open=expanded.has(el.dataset.agent)
   box.scrollTop=top
 }
 function showInbox(){
-  show((sim?'Simulation · ':'')+'Antworten', '<div class="inboxView"><div class="replyHead"><strong class="truncate">'+esc(inbox.title)+'</strong><div id="replyUpdate"></div></div>'+
+  show((sim?'Simulation · ':'')+tr('Antworten'), '<div class="inboxView"><div class="replyHead"><strong class="truncate">'+esc(inbox.title)+'</strong><div id="replyUpdate"></div></div>'+
     '<div class="replyTools"><div id="replyTabs" class="switch"></div><div id="replyMark"></div></div>'+
-    '<div id="replyList"></div><small>Pro Agent eine Vorschau. Aufklappen zeigt die neuesten Beiträge zuerst. Lesen bestätigt keine Freigaben.</small></div>')
+    '<div id="replyList"></div><small>'+tr('Pro Agent eine Vorschau. Aufklappen zeigt die neuesten Beiträge zuerst. Lesen bestätigt keine Freigaben.')+'</small></div>')
   drawInbox()
   $('#replyList').scrollTop=inbox.top||0
   updateInbox()
@@ -95,20 +95,20 @@ function showInbox(){
 function updateInbox(){
   if(!dialog.open||!$('#replyList')||!inbox)return
   const s=visible.find(x=>x.id===inbox.id)
-  if(!s){dialog.close();notify('Session ist nicht mehr sichtbar.');return}
+  if(!s){dialog.close();notify(tr('Session ist nicht mehr sichtbar.'));return}
   const changed=s.agents.some(a=>{
     const old=inbox.rows.find(r=>r.id===a.id)
     return (a.replyAt||0)>(old?.at||0)||a.ask?.id!==old?.a.ask?.id||a.state==='waiting'&&old?.a.state!=='waiting'
   })||inbox.rows.some(r=>pendingReply(r.a)&&!pendingReply(s.agents.find(a=>a.id===r.id)||{}))
-  put('#replyUpdate',changed?btn('inbox','refresh-cw','Aktualisieren','link','data-s="'+inbox.id+'"'):'')
+  put('#replyUpdate',changed?btn('inbox','refresh-cw',tr('Aktualisieren'),'link','data-s="'+inbox.id+'"'):'')
 }
 async function loadInbox(s){
-  if(!s)return notify('Session nicht mehr verfügbar.')
+  if(!s)return notify(tr('Session nicht mehr verfügbar.'))
   session=s.id
   focusId=null
   render()
   const after=Object.fromEntries(s.agents.map(a=>[a.id,seen()[sidKey(s,a)]||0]))
-  show('Antworten','<div id="replyLoading">Antworten werden geladen …</div>')
+  show(tr('Antworten'),'<div id="replyLoading">'+tr('Antworten werden geladen …')+'</div>')
   const loading=$('#replyLoading')
   try{
     const rows=sim?collectReplies(s,after,a=>a.history||[],()=>null):(await api('/inbox',{session:s.id,after})).rows
@@ -126,10 +126,10 @@ function inboxAction(b){
   if(act==='replyChat'){
     const item=visible.find(x=>x.id===inbox.id)
     const agent=item?.agents.find(x=>x.id===a)
-    if(!agent)return notify('Agent nicht mehr verfügbar.')
+    if(!agent)return notify(tr('Agent nicht mehr verfügbar.'))
     inbox.top=$('#replyList').scrollTop
     openChat(item,agent)
-    $('#modal .heading').insertAdjacentHTML('afterbegin',square('backInbox','arrow-left','Zurück zu den Antworten'))
+    $('#modal .heading').insertAdjacentHTML('afterbegin',square('backInbox','arrow-left',tr('Zurück zu den Antworten')))
     return
   }
   if(act==='inboxFilter'){

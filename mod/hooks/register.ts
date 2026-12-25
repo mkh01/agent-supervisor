@@ -17,7 +17,7 @@ async function delegate($:EngineInterface,c:{turn:string|null,session:string,mod
     const registration=await $.agent.register({
       name:build?'isolated-builder':'parallel-review',
       description:'Nur für manuell bestätigte Teilaufgaben des lokalen Supervisors.',
-      prompt:'Bearbeite nur die bestätigte Teilaufgabe. Keine weiteren Agenten starten. Melde dein Ergebnis, offene Punkte und relevante Dateipfade kurz an den Hauptagenten. '+(build?
+      prompt:'Bearbeite nur die bestätigte Teilaufgabe. Keine weiteren Agenten starten. Melde dein Ergebnis, offene Punkte und relevante Dateipfade kurz an den Hauptagenten. Berichte in der Sprache des Auftrags. '+(build?
         'Ändere ausschließlich Dateien in deiner eigenen Git-Arbeitskopie. Keine Änderungen im Hauptverzeichnis, keine Commits, kein Merge. Nenne zum Schluss den Pfad deiner Arbeitskopie.':
         'Arbeite nur lesend. Liefere konkrete Befunde oder einen umsetzbaren Entwurf.'),
       tools:build?['Read','Glob','Grep','Edit','Write']:['Read','Glob','Grep'],
@@ -92,8 +92,9 @@ export const register:Register=on=>{
     if(!key||!proof){
       try{
         const base=await $.env.get('LOCALAPPDATA')
-        if(!base)return result
-        const dir=base.replace(/\\/g,'/')+'/AgentSupervisor/'
+        const home=await $.env.get('HOME')
+        if(!base&&!home)return result
+        const dir=base?base.replace(/\\/g,'/')+'/AgentSupervisor/':home+'/.agent-supervisor/'
         key=(await $.fs.read(dir+'key')).trim()
         proof=(await $.fs.read(dir+'proof')).trim()
       }catch{return result}
@@ -125,7 +126,7 @@ export const register:Register=on=>{
       if(input.length>16000)return previous
       const ask={id:crypto.randomUUID(),agent:'main',name:'AskUserQuestion',input,interview:true}
       const {answer}=await request($,{ask})
-      if(answer==='cancel')return {...previous,deny:'Die Frage wurde beim Schließen der Session abgebrochen.'}
+      if(answer==='cancel')return {...previous,deny:'Die Frage wurde beim Schließen der Session abgebrochen. (The question was cancelled because the session is closing.)'}
       if(Array.isArray(answer)&&answer.length===e.questions.length&&answer.every(x=>typeof x==='string'&&x.trim()&&x.length<=2000)){
         const answers=Object.fromEntries(e.questions.map((q,i)=>[q.question,answer[i]]))
         return {...previous,allow:true as const,updatedInput:{questions:e.questions,answers}}
@@ -142,7 +143,7 @@ export const register:Register=on=>{
       const ask={id:crypto.randomUUID(),agent:e.agent_id??'main',name:e.tool_name,input}
       const {answer}=await request($,{ask})
       if(answer==='allow')return {...original,decision:{behavior:'allow'}}
-      if(answer==='deny')return {...original,decision:{behavior:'deny',message:'Im Agent Supervisor abgelehnt.'}}
+      if(answer==='deny')return {...original,decision:{behavior:'deny',message:'Im Agent Supervisor abgelehnt. (Denied in Agent Supervisor.)'}}
     }catch{}
     return original
   }).catch(($,e,next)=>next(e))

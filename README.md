@@ -4,7 +4,7 @@ A local dashboard for watching and steering several Claude Code sessions and the
 
 ![Agent Supervisor showing simulated demo sessions](docs/screenshot.png)
 
-**Windows only. The interface is currently in German.** An English interface is planned. Contributions are welcome.
+Runs on Windows. **Ubuntu and macOS support is experimental**: see [platform status](#platform-status). The interface is available in English and German.
 
 > Independent community project. Not affiliated with, endorsed by or supported by Anthropic or OpenAI.
 
@@ -20,38 +20,58 @@ There are no npm dependencies and no telemetry of its own.
 
 ## Requirements
 
-- Windows with [Node.js](https://nodejs.org/) 24 or newer
-- [Claude Code](https://code.claude.com/docs/en/overview), tested with 2.1.358
+- [Node.js](https://nodejs.org/) 22.18 or newer
+- [Claude Code](https://code.claude.com/docs/en/setup), installed and signed in, tested with 2.1.358
 - Optional: Windows Terminal for shared tabs, and the Codex CLI for the Codex assistant
 
 ## Quick start
 
-```bat
+```
 git clone https://github.com/mkh01/agent-supervisor.git
 cd agent-supervisor
-start.cmd
+npm start
 ```
 
-The dashboard opens at <http://127.0.0.1:47832/>. Click **Simulation** to try the demo. `stop.cmd` stops the dashboard, and your Claude sessions keep running.
+There is nothing to install or build. The dashboard opens at <http://127.0.0.1:47832/>. Click **Simulation** to try the demo, even without Claude Code.
 
-To connect a session, start it from the dashboard with **Claude starten**, or run `claude-supervised.cmd` from your project folder.
+| Command | What it does |
+| --- | --- |
+| `npm start` | Starts the dashboard and opens the browser |
+| `npm run doctor` | Checks Node.js, Claude Code, login, project folder and port, and tells you how to fix problems |
+| `npm stop` | Stops the dashboard. Your Claude sessions keep running |
+
+On Windows you can also double-click `start.cmd` and `stop.cmd`.
+
+To connect a session, start it from the dashboard with **Start Claude**, or run `claude-supervised.cmd` (Windows) or `claude-supervised.sh` (macOS, Linux) from your project folder. Sessions started another way are shown for observation only.
 
 ## Configuration
 
-All settings are optional environment variables. Restart the dashboard after changing them.
+The interface starts in German for German browsers and in English for all others. Use the **DE/EN** button at the top to switch. The assistants and new interview sessions reply in the selected language.
+
+The other settings are optional environment variables. Restart the dashboard after changing them.
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `AGENT_SUPERVISOR_PROJECTS` | Folder that contains your projects | The folder next to this app |
-| `AGENT_SUPERVISOR_CLAUDE` | Full path to `claude.exe` | npm install, then `~/.local/bin`, then `PATH` |
-| `AGENT_SUPERVISOR_CODEX` | Full path to `codex.exe` | Standard install folder, then `PATH` |
+| `AGENT_SUPERVISOR_CLAUDE` | Full path to the `claude` program | Usual install folders, then `PATH` |
+| `AGENT_SUPERVISOR_CODEX` | Full path to the `codex` program | Usual install folders, then `PATH` |
+
+## Platform status
+
+| System | Status |
+| --- | --- |
+| Windows 11 | Main development platform |
+| Ubuntu | Experimental. Not yet used with real Claude sessions |
+| macOS | Experimental. The author has no Mac |
+
+The automated tests are set up to run on all three systems. They use stand-ins for Claude Code and the terminal window. On macOS, the first session you start may ask for permission to control Terminal. Please [report](https://github.com/mkh01/agent-supervisor/issues) what works and what does not, and include the output of `npm run doctor`. Remove private paths first.
 
 ## Privacy and security
 
 - The server listens on `127.0.0.1` only and has no login. Use it on a computer you trust, and do not forward the port.
-- Other programs running under your Windows account can control it.
+- Other programs running under your user account can control it.
 - Monitoring is local. The assistants send session excerpts to Anthropic or OpenAI once you start them.
-- Keep the `runtime` folder private. It contains the pairing keys.
+- Keep the `runtime` folder private. It contains the pairing keys. A copy for the mod is stored in `%LOCALAPPDATA%\AgentSupervisor` or `~/.agent-supervisor`.
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.
 

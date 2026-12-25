@@ -29,7 +29,7 @@ function options(body,list){
   const cwd=list[0].cwd
   if(read&&(!list.every(s=>same(s,list[0]))||[homedir(),path.parse(cwd).root].some(p=>cwd.toLowerCase()===p.toLowerCase())))
     throw Error('Projektlesen ist nur für einen gemeinsamen Projektordner möglich.')
-  return {model,root:read?cwd:null}
+  return {model,root:read?cwd:null,lang:body.lang}
 }
 function records(s,now,resolve){
   const changes=new Map(),reads=new Set(),tasks=new Set()

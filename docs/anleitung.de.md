@@ -2,15 +2,20 @@
 
 [Kurzfassung auf Englisch](../README.md)
 
-Lokaler Windows-Prototyp für Claude Code, getestet mit Node.js 24 und Claude Code 2.1.358. Der Server benötigt keine npm-Installation.
+Lokales Dashboard für Claude Code, unter Windows getestet mit Node.js 24 und Claude Code 2.1.358. Ubuntu und macOS sind experimentell. Benötigt Node.js ab 22.18. Der Server benötigt keine npm-Installation.
 
 ## Loslegen
 
-1. Starte `start.cmd` und öffne bei Bedarf [Agent Supervisor](http://127.0.0.1:47832/).
+1. Starte `npm start` im Ordner der App (unter Windows auch per Doppelklick auf `start.cmd`) und öffne bei Bedarf [Agent Supervisor](http://127.0.0.1:47832/).
 2. Klicke auf eine Session, dann auf einen Agenten. Die rechte Spalte zeigt Status, Werkzeuge und Eingriffsmöglichkeiten. Der Pfeil führt zu den Warnungen aller Sessions zurück.
 3. Probiere oben rechts **Simulation** aus. Unter **Fehlerschleife → Agent ansehen** kannst du den vorgeschlagenen Text senden oder die Runde stoppen. **Zurücksetzen** stellt den Ausgangszustand wieder her. Der zweite Agent wartet auf eine simulierte Dateiänderung.
 4. **Claude starten** bietet die Nachbarordner der App oder die Ordner unter `AGENT_SUPERVISOR_PROJECTS`, einen lokalen Anzeigenamen, Modellwahl und Interviewmodus. Neue Sessions öffnen sich standardmäßig als Tabs in einem gemeinsamen Windows Terminal. Die App startet das offizielle Claude Code. In weiteren Ordnern lädt sie den lokalen Mod nur für diese Session. Bei neuen Projekten die Vertrauensabfrage im Terminal prüfen.
-5. Mit `stop.cmd` beendest du nur den lokalen Supervisor. Claude läuft weiter. Bei ausbleibender Freigabe fragt Claude im Terminal weiter. Mit `npm test` laufen die lokalen Tests.
+5. Bei Problemen prüft `npm run doctor` die Einrichtung und nennt den nächsten Schritt.
+6. Mit `npm stop` beendest du nur den lokalen Supervisor. Claude läuft weiter. Bei ausbleibender Freigabe fragt Claude im Terminal weiter. Mit `npm test` laufen die lokalen Tests.
+
+## Sprache
+
+Die Oberfläche startet je nach Browser auf Deutsch oder Englisch. Der Knopf **EN** oder **DE** oben wechselt die Sprache. Ungesendete Entwürfe bleiben dabei erhalten. Assistenten und neue Interview-Sessions antworten in der gewählten Sprache. Chats, Sessiontitel und bereits laufende Begleitungen bleiben unverändert.
 
 ## Claude-Assistent für mehrere Sessions
 
@@ -78,7 +83,7 @@ Mit dem aktualisierten Mod können neue native Auswahlfragen bei geöffneter Liv
 ## Daten und Grenzen
 
 - Der Server lauscht auf 127.0.0.1:47832. Nur auf einem vertrauenswürdigen Einzelplatzrechner betreiben. Der Browserzugriff ist lokal, ohne Benutzeranmeldung. Lokale Programme mit Zugriff auf das Benutzerkonto können die Anwendung ebenfalls bedienen. Keine Portweiterleitung einrichten. Den Ordner `runtime` mit Verbindungsschlüsseln und letztem Abo-Messwert privat halten.
-- Der Server stellt den lokal installierten Mods seine Verbindungsdaten unter `%LOCALAPPDATA%\AgentSupervisor` bereit.
+- Der Server stellt den lokal installierten Mods seine Verbindungsdaten unter `%LOCALAPPDATA%\AgentSupervisor` oder `~/.agent-supervisor` bereit.
 - Laufende Sessions stammen aus den JSON-Metadaten unter `~/.claude/sessions` und einem PID-Check. Die zugehörigen lokalen JSONL-Protokolle liefern Modell, Werkzeugaufrufe und Verbrauch. Das lokale Dateiformat kann sich ändern. Bei fehlender Zuordnung erscheinen unvollständige Angaben.
 - Ohne Mod ist die Aktivität von Unteragenten eine Schätzung anhand der letzten zwei Minuten. Ein längeres Werkzeug kann deshalb als unklar erscheinen. Agenten werden bei fehlender Elterninformation dem Hauptagenten zugeordnet. Lange Laufzeiten und mögliche Blockaden sind Prüfhinweise. Keine automatische Unterbrechung.
 - Die Summe enthält Eingabe, Cache-Schreiben und Ausgabe, gruppiert nach Nachrichten-ID pro Protokoll. Cache-Lesen steht gesondert in den Token-Details. Die Werte sind keine Rechnung. Abo-Daten stammen aus der letzten verfügbaren Messung des Mods und gelten kontoweit. Nach dem Reset verschwinden abgelaufene Fenster.

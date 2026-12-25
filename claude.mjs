@@ -3,9 +3,8 @@ import {randomUUID} from 'node:crypto'
 import {mkdtempSync,rmdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {claudeCli} from './paths.mjs'
+import {claudeCli,childEnv} from './paths.mjs'
 
-const cli=claudeCli()
 export const privateRuns=new Set()
 const schema={type:'object',additionalProperties:false,required:['answer','actions'],properties:{
   answer:{type:'string'},actions:{type:'array',items:{type:'object',additionalProperties:false,required:['target','kind','title','task'],properties:{
@@ -24,10 +23,10 @@ export function decode(out,targets){
     tokens:(u.input_tokens||0)+(u.output_tokens||0)+(u.cache_creation_input_tokens||0),cache:u.cache_read_input_tokens||0}
 }
 function run(args,cwd,signal,input){
-  const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/^(?:localappdata|appdata|userprofile|home|systemroot|windir|comspec|temp|tmp|path|pathext|programfiles|programdata|claude_config_dir|homedrive|homepath|username)$/i.test(k)))
+  const env=childEnv()
   env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC='1'
   return new Promise((resolve,reject)=>{
-    const child=execFile(cli,args,{cwd,signal,env,windowsHide:true,timeout:input?140000:12000,maxBuffer:2**20},(err,out,log)=>{
+    const child=execFile(claudeCli(),args,{cwd,signal,env,windowsHide:true,timeout:input?140000:12000,maxBuffer:2**20},(err,out,log)=>{
       let result
       try{result=JSON.parse(out)}catch{}
       if(!err&&result&&!result.is_error)return resolve(result)
@@ -40,7 +39,7 @@ function run(args,cwd,signal,input){
     child.stdin.end(input)
   })
 }
-export async function consult(input,signal,{root,model}){
+export async function consult(input,signal,{root,model,lang}){
   if(!['haiku','sonnet','opus'].includes(model))throw Error('Modell nicht verfügbar.')
   const dir=mkdtempSync(path.join(tmpdir(),'team-'))
   const id=randomUUID()
@@ -50,7 +49,7 @@ export async function consult(input,signal,{root,model}){
     if(!auth.loggedIn||auth.authMethod!=='claude.ai'||auth.apiProvider!=='firstParty'||!auth.subscriptionType)throw Error('Bitte Claude Code mit Claude-Abo anmelden. Kein API-Schlüssel.')
     const args=['-p','--restricted','--strict-mcp-config','--disable-slash-commands','--no-session-persistence','--session-id',id,
       '--permission-mode','dontAsk','--tools',root?'Read,Glob,Grep':'','--model',model,'--effort','low','--max-turns','8',
-      '--system-prompt',role,'--json-schema',JSON.stringify(schema),'--output-format','json']
+      '--system-prompt',lang==='en'?role.replace('Antworte dem Nutzer auf Deutsch,','Antworte dem Nutzer auf Englisch, auch title und task auf Englisch,'):role,'--json-schema',JSON.stringify(schema),'--output-format','json']
     const result=await run(args,root||dir,signal,JSON.stringify(input))
     return decode(result,input.sessions.map(s=>s.key))
   }finally{

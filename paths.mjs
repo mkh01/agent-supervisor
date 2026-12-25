@@ -2,19 +2,28 @@ import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 
-// Nur echte .exe-Dateien: execFile startet .cmd-Dateien nicht ohne Shell.
-export function findCli(name,override,known,env=process.env,exists=fs.existsSync){
+const windows=process.platform==='win32'
+const home=os.homedir()
+// Unter Windows nur echte .exe-Dateien: execFile startet .cmd-Dateien nicht ohne Shell.
+export function findCli(name,override,known,env=process.env,exists=fs.existsSync,suffix=windows?'.exe':''){
   if(override)return override
-  const onPath=(env.PATH||env.Path||'').split(path.delimiter).map(d=>d.replace(/^"|"$/g,'')).filter(d=>path.isAbsolute(d)).map(d=>path.join(d,name+'.exe'))
+  const onPath=(env.PATH||env.Path||'').split(path.delimiter).map(d=>d.replace(/^"|"$/g,'')).filter(d=>path.isAbsolute(d)).map(d=>path.join(d,name+suffix))
   return [...known,...onPath].find(f=>exists(f))||known[0]
 }
-export const claudeCli=()=>findCli('claude',process.env.AGENT_SUPERVISOR_CLAUDE,[
+export const claudeCli=()=>findCli('claude',process.env.AGENT_SUPERVISOR_CLAUDE,windows?[
   path.join(process.env.APPDATA||'','npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe'),
-  path.join(os.homedir(),'.local/bin/claude.exe')
-])
-export const codexCli=()=>findCli('codex',process.env.AGENT_SUPERVISOR_CODEX,[
+  path.join(home,'.local/bin/claude.exe')
+]:[path.join(home,'.local/bin/claude'),path.join(home,'.claude/local/claude'),'/opt/homebrew/bin/claude','/usr/local/bin/claude'])
+export const codexCli=()=>findCli('codex',process.env.AGENT_SUPERVISOR_CODEX,windows?[
   path.join(process.env.LOCALAPPDATA||'','Programs/OpenAI/Codex/bin/codex.exe')
-])
+]:['/opt/homebrew/bin/codex','/usr/local/bin/codex'])
+// Hier findet der Mod die Verbindungsdaten. Pfade auch in mod/hooks/register.ts anpassen.
+export const sharedDir=()=>process.env.LOCALAPPDATA?path.join(process.env.LOCALAPPDATA,'AgentSupervisor'):path.join(home,'.agent-supervisor')
+// Nur für automatische Tests. Der Mod verwendet immer 47832.
+export const port=Number(process.env.AGENT_SUPERVISOR_TEST_PORT)||47832
+// Assistenten erhalten nur Variablen für Pfade, Anmeldung und Sprache, keine API-Schlüssel.
+export const childEnv=(env=process.env)=>Object.fromEntries(Object.entries(env).filter(([k])=>
+  /^(?:localappdata|appdata|userprofile|home|systemroot|windir|comspec|temp|tmp|tmpdir|path|pathext|programfiles|programdata|claude_config_dir|codex_home|homedrive|homepath|username|user|logname|shell|lang|lc_\w+|xdg_\w+|dbus_session_bus_address)$/i.test(k)))
 export function projectFolders(root=process.env.AGENT_SUPERVISOR_PROJECTS||'..'){
   let entries=[]
   try{entries=fs.readdirSync(root,{withFileTypes:true})}catch{}

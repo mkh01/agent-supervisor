@@ -9,13 +9,15 @@ import {discover,read,reportFor,messagesFor} from './monitor.mjs'
 import {execFile} from 'node:child_process'
 import {demo} from './demo.mjs'
 import inbox from './public/inbox.js'
+import i18n from './public/i18n.js'
 import {checkSpawn} from './suggestions.mjs'
-import {claudeCli,projectFolders,hasMod} from './paths.mjs'
-import {launchArgs,canExit,interviewAnswers,interviewMode,interviewPrompt} from './launch.mjs'
+import {claudeCli,projectFolders,hasMod,sharedDir,port} from './paths.mjs'
+import {openTerminal} from './terminal.mjs'
+import {launchArgs,canExit,interviewAnswers,interviewPrompt,withoutInterview} from './launch.mjs'
 import {fileURLToPath} from 'node:url'
 
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
-const host='127.0.0.1:47832',origin='http://'+host
+const host='127.0.0.1:'+port,origin='http://'+host
 function pairing(name){
   try{
     const saved=fs.readFileSync('runtime/'+name,'utf8')
@@ -35,15 +37,17 @@ const wtPath=path.join(process.env.LOCALAPPDATA||'','Microsoft/WindowsApps/wt.ex
 // Windows App Execution Aliases are reparse points. existsSync follows them and can report false.
 const wt=fs.lstatSync(wtPath,{throwIfNoEntry:false})?wtPath:null
 const launches=new Map()
-const cli=claudeCli()
+const windows=process.platform==='win32'
 let lastLaunch=0
 function launch(body,res){
+  const cli=claudeCli()
   if(!projectFolders().includes(body.cwd)||!fs.existsSync(cli)||Date.now()-lastLaunch<1600)return reply(res,{error:'Start nicht verfügbar. Bitte Projekt prüfen oder kurz warten.'},409)
   lastLaunch=Date.now()
   const sid=randomUUID()
   const [file,args]=launchArgs(body,sid,cli,wt,hasMod(body.cwd))
   launches.set(sid,{model:body.model||'',interview:body.interview===true})
-  const finish=err=>err?reply(res,{error:'Start fehlgeschlagen. Prüfe Windows Terminal oder wähle ein einzelnes Fenster.'},500):reply(res,{id:sid})
+  const finish=err=>err?reply(res,{error:windows?'Start fehlgeschlagen. Prüfe Windows Terminal oder wähle ein einzelnes Fenster.':'Start fehlgeschlagen. Es konnte kein Terminal geöffnet werden. Nutze claude-supervised.sh im Projektordner.'},500):reply(res,{id:sid})
+  if(!windows)return openTerminal(body.cwd,file,args,sid,finish)
   if(file===wt){
     const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe')
     return execFile(shell,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; $items=ConvertFrom-Json $env:AS_WT_ARGS; & $env:AS_WT @items; exit $LASTEXITCODE"],{
@@ -176,14 +180,14 @@ function control(body,res){
   }else if(kind==='stop'){
     if(!turn||turn!==link.turns?.[agent]||body.closing&&link.ask?.id!==body.ask)return error('Runde oder Rückfrage hat sich geändert. Bitte erneut prüfen.')
   }else if(kind!=='message'||typeof text!=='string'||!text.trim()||text.length>2500)return error('Ungültige Nachricht.')
-  const message=relay&&agent!=='main'?'Bitte leite diese Nachricht an den Unteragenten '+agent+' weiter und bestätige, ob die Zustellung geklappt hat. Keinen Ersatzagenten starten. Nachricht:\n'+text:text
+  const message=relay&&agent!=='main'?(body.lang==='en'?'Please forward this message to subagent '+agent+' and confirm whether it was delivered. Do not start a replacement agent. Message:\n':'Bitte leite diese Nachricht an den Unteragenten '+agent+' weiter und bestätige, ob die Zustellung geklappt hat. Keinen Ersatzagenten starten. Nachricht:\n')+text:text
   const created=Date.now()
   link.command={session,agent,kind:relay?'peer':kind,text:message,turn,id:randomUUID(),created,resume:body.resume===true}
-  if(kind==='message'&&body.interview===true&&agent==='main'&&!s.launch?.interview)link.command.text+='\n\n'+interviewPrompt
+  if(kind==='message'&&body.interview===true&&agent==='main'&&!s.launch?.interview)link.command.text+='\n\n'+interviewPrompt(body.lang)
   if(kind==='spawn'){
     const task=body.manual===true?'manual/'+body.nonce:turn+'/'+body.idea
     spawned.add(task)
-    Object.assign(link.command,{manual:body.manual===true,description:body.manual===true?body.description:s.ideas.find(i=>i.id===body.idea).title,task,mode:body.mode})
+    Object.assign(link.command,{manual:body.manual===true,description:body.manual===true?body.description:i18n.translate(s.ideas.find(i=>i.id===body.idea).title,body.lang),task,mode:body.mode})
   }
   const timer=setTimeout(()=>link.resolve('Keine Bestätigung. Bitte in Claude prüfen.',null,true),kind==='spawn'?30000:8500)
   link.resolve=(msg,started,timeout=false)=>{
@@ -203,7 +207,9 @@ function control(body,res){
     }
   }
 }
-const assets={'/':['index.html','text/html'],'/style.css':['style.css','text/css'],'/app.js':['app.js','text/javascript'],'/team.js':['team.js','text/javascript'],'/team.css':['team.css','text/css'],'/assistant.js':['assistant.js','text/javascript'],'/order.js':['order.js','text/javascript'],'/inbox.js':['inbox.js','text/javascript'],'/workspace.js':['workspace.js','text/javascript'],'/close.js':['close.js','text/javascript'],'/logo.svg':['logo.svg','image/svg+xml']}
+// Fertiger Befehl zum Kopieren, passend zu PowerShell oder sh.
+const launcher=windows?"& '"+path.resolve('claude-supervised.cmd').replaceAll("'","''")+"'":"'"+path.resolve('claude-supervised.sh').replaceAll("'","'\\''")+"'"
+const assets={'/':['index.html','text/html'],'/i18n.js':['i18n.js','text/javascript'],'/style.css':['style.css','text/css'],'/app.js':['app.js','text/javascript'],'/team.js':['team.js','text/javascript'],'/team.css':['team.css','text/css'],'/assistant.js':['assistant.js','text/javascript'],'/order.js':['order.js','text/javascript'],'/inbox.js':['inbox.js','text/javascript'],'/workspace.js':['workspace.js','text/javascript'],'/close.js':['close.js','text/javascript'],'/logo.svg':['logo.svg','image/svg+xml']}
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
   res.setHeader('Cache-Control','no-store')
@@ -217,12 +223,12 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
       return res.end(data)
     }
-    if(url==='/bridge'?h['x-supervisor-key']!==key:h['x-supervisor']!=='1'||(h['sec-fetch-site']&&h['sec-fetch-site']!=='same-origin'))return reply(res,{},403)
+    if(['/bridge','/shutdown'].includes(url)?h['x-supervisor-key']!==key:h['x-supervisor']!=='1'||(h['sec-fetch-site']&&h['sec-fetch-site']!=='same-origin'))return reply(res,{},403)
     if(req.method==='GET'&&url==='/state'){
       lastView=Date.now()
       for(const id of (h['x-visible-sessions']||'').split(','))if(id)watched.set(id,lastView)
       for(const [id,ts] of watched)if(lastView-ts>5000)watched.delete(id)
-      return reply(res,{team:team.view(),sessions:sessions.map(s=>({...s,assistant:assistant.view(s.id)})),now:lastView,limits,taken,tabs:!!wt,projects:fs.existsSync(cli)?projectFolders():[],launcher:process.cwd()+'\\claude-supervised.cmd'})
+      return reply(res,{team:team.view(),sessions:sessions.map(s=>({...s,assistant:assistant.view(s.id)})),now:lastView,limits,taken,tabs:!!wt,claude:fs.existsSync(claudeCli()),projects:projectFolders(),platform:process.platform,launcher})
     }
     if(req.method==='GET'&&url==='/demo')return reply(res,demo())
     if(req.method!=='POST'||!h['content-type']?.startsWith('application/json'))return reply(res,{},405)
@@ -230,6 +236,10 @@ const server=http.createServer(async(req,res)=>{
     for await(const part of req){size+=part.length;if(size>512000)return reply(res,{},413);parts.push(part)}
     const body=JSON.parse(Buffer.concat(parts))
     if(url==='/bridge')return bridge(body,res)
+    if(url==='/shutdown'){
+      res.on('finish',()=>process.exit())
+      return reply(res,{ok:true})
+    }
     if(h.origin!==origin)return reply(res,{},403)
     if(url==='/presence'){
       const now=Date.now()
@@ -263,7 +273,7 @@ const server=http.createServer(async(req,res)=>{
     if(url==='/messages'){
       const {session,agent}=body
       if(!sessions.some(s=>s.id===session&&s.agents.some(a=>a.id===agent)))return reply(res,{error:'Session beendet.'},404)
-      const actual=messagesFor(session,agent).map(m=>m.mine?{...m,text:m.text.replace('\n\n'+interviewPrompt,'').replace('\n\n'+interviewMode,'')}:m)
+      const actual=messagesFor(session,agent).map(m=>m.mine?{...m,text:withoutInterview(m.text)}:m)
       const messages=[...actual,...(sent.get(session+'/'+agent)||[]).filter(m=>!actual.some(a=>a.mine&&a.text===m.text&&Math.abs(a.ts-m.ts)<120000))]
       const report=reportFor(session,agent)
       if(report)messages.push({ts:sessions.find(s=>s.id===session).agents.find(a=>a.id===agent).last,text:report,report:true})
@@ -278,12 +288,10 @@ const server=http.createServer(async(req,res)=>{
     reply(res,{},404)
   }catch{if(!res.headersSent)reply(res,{},400)}
 })
-server.listen(47832,'127.0.0.1',()=>{
-  fs.mkdirSync('runtime',{recursive:true})
-  for(const [name,value] of Object.entries({key,proof}))fs.writeFileSync('runtime/'+name,value,{mode:0o600})
-  if(process.env.LOCALAPPDATA){
-    const dir=path.join(process.env.LOCALAPPDATA,'AgentSupervisor')
-    fs.mkdirSync(dir,{recursive:true})
+server.on('error',e=>{console.error(e.message);process.exit(1)})
+server.listen(port,'127.0.0.1',()=>{
+  for(const dir of ['runtime',sharedDir()]){
+    fs.mkdirSync(dir,{recursive:true,mode:0o700})
     for(const [name,value] of Object.entries({key,proof}))fs.writeFileSync(path.join(dir,name),value,{mode:0o600})
   }
   fs.writeFileSync('runtime/pid',String(process.pid))

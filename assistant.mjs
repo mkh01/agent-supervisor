@@ -31,6 +31,7 @@ export function clean(value,n){
     .replace(/\b(?:sk-|ghp_|github_pat_|eyJ|Bearer\s+)[\w./+=-]{8,}/gi,'•••')
     .replace(/((?:password|passwort|api[_-]?key|token|secret|authorization|cookie)["']?\s*[:=]\s*).*/gi,'$1•••')
     .replace(/[A-Z]:[\\/]Users[\\/][^\\/\r\n]+[\\/]/gi,'~/')
+    .replace(/(?<![\w.:])\/(?:Users|home)\/[^\/\s]+\//g,'~/')
   return text.length<=n?text:text.slice(0,Math.floor(n*.6))+'\n[…]\n'+text.slice(-Math.floor(n*.4))
 }
 export function context(s,plan='',focus='',mode='review'){
@@ -64,6 +65,10 @@ function blocked(s,job,usage,now){
   return budget(usage,job.cap,now)
 }
 function followUp(job,result){
+  if(job.lang==='en')return 'Supervisor '+job.id.slice(0,8)+' · Task '+(job.count+1)+'\n'+
+    'Work only within this scope: '+job.focus+'\n'+
+    'Check this suggestion critically against the current project state and follow it only if it is still open, safe and within scope: '+JSON.stringify(result.draft)+'\n'+
+    'Exactly one small, local, reversible step. No external actions, publishing, installation, Git write operations, deletions, secrets, permission changes or additional agents. Do not overwrite changes made by others. No approval is granted. If there are conflicts, uncertainty or risks, stop and ask. At the end, briefly report the result, evidence and open points.'
   return 'Supervisor '+job.id.slice(0,8)+' · Auftrag '+(job.count+1)+'\n'+
     'Arbeite nur in diesem Rahmen: '+job.focus+'\n'+
     'Prüfe diesen Vorschlag kritisch am aktuellen Projektstand und übernimm ihn nur, wenn er offen, sicher und innerhalb des Rahmens ist: '+JSON.stringify(result.draft)+'\n'+
@@ -103,7 +108,7 @@ export class Assistant{
       throw Error('Auswahl oder Session ungültig.')
     const auto=mode==='auto'
     const j={id:randomUUID(),pid:s.pid,cwd:s.cwd,mode,focus:focus.trim(),plan,count:0,log:[],phase:'waiting',note:'Warte auf den Abschluss der Runde.',
-      abort:new AbortController(),turn:s.ideaKey,until:now+(auto?hours:8)*3600000,cap,max}
+      abort:new AbortController(),turn:s.ideaKey,until:now+(auto?hours:8)*3600000,cap,max,lang:body.lang}
     if(auto){
       if(![1,2,4,8].includes(hours)||![1,3,5,8].includes(max)||![80,90,95,98].includes(cap)||j.focus.length<10||body.authorize!==true)
         throw Error('Bitte konkretes Ziel, Grenzen und automatische Übergabe bestätigen.')
@@ -159,7 +164,7 @@ export class Assistant{
     j.snapshot=stamp(s)
     j.phase='thinking'
     j.note=(j.reviewer||'Codex')+' prüft den Bericht …'
-    this.analyze(input,j.abort.signal).then(result=>{
+    this.analyze(input,j.abort.signal,j.lang).then(result=>{
       if(j.phase!=='thinking')return
       const repeated=j.log.some(r=>normalize(r.draft)===normalize(result.draft))
       j.log.push({...result,at:Date.now(),sent:false,replyAt:m.replyAt})

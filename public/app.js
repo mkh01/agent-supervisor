@@ -7,20 +7,20 @@ const I=(k,w=17)=>'<svg width="'+w+'" height="'+w+'" aria-hidden="true" viewBox=
 const put=(q,v)=>{const el=$(q);if(el.last!==v){el.innerHTML=v;el.last=v}}
 const btn=(act,icon,label='',css='',attrs='')=>`<button data-act="${act}" class="${css}" ${attrs}>${icon?I(icon):''}${label}</button>`
 const square=(act,icon,title,sel=false)=>btn(act,icon,'','square '+(sel?'sel':''),'aria-label="'+title+'" title="'+title+'"')
-const fmt=n=>n==null?'–':n>=1000000?(n/1e6).toFixed(2).replace('.',',')+' Mio.':n>=1000?(n/1000).toFixed(n>=100000?0:1).replace('.',',')+'k':String(n)
-const num=n=>(n??0).toLocaleString('de-DE')
-const time=n=>new Date(n).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
-const date=n=>new Date(n).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+time(n)
-const age=ts=>{let m=Math.max(0,Math.floor((data.now-ts)/60000));return !ts?'–':m<1?'< 1 Min.':m<60?m+' Min.':Math.floor(m/60)+' Std. '+m%60+' Min.'}
-const label={busy:'Aktiv',waiting:'Wartet',idle:'Bereit',stopped:'Gestoppt',done:'Fertig',shell:'Shell',unknown:'Unklar',failed:'Fehler'}
+const fmt=n=>n==null?'–':n>=1000000?(n/1e6).toFixed(2).replace('.',lang==='de'?',':'.')+' '+tr('Mio.'):n>=1000?(n/1000).toFixed(n>=100000?0:1).replace('.',lang==='de'?',':'.')+'k':String(n)
+const num=n=>(n??0).toLocaleString(locale)
+const time=n=>new Date(n).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})
+const date=n=>new Date(n).toLocaleDateString(locale,{day:'2-digit',month:lang==='de'?'2-digit':'short'})+' '+time(n)
+const age=ts=>{let m=Math.max(0,Math.floor((data.now-ts)/60000));return !ts?'–':m<1?'< 1 Min.':m<60?m+' '+tr('Min.'):Math.floor(m/60)+' '+tr('Std.')+' '+m%60+' '+tr('Min.')}
+const label={busy:tr('Aktiv'),waiting:tr('Wartet'),idle:tr('Bereit'),stopped:tr('Gestoppt'),done:tr('Fertig'),shell:'Shell',unknown:tr('Unklar'),failed:tr('Fehler')}
 const color=['mint','violet','sky','gold','pink','aqua']
 const dot=s=>'<i class="dot '+s+'"></i>'
 const status=a=>{
   const state=a.interview?'waiting':a.finished?'done':a.state
   return '<span class="pill '+state+'">'+dot(state)+stateLabel(a)+'</span>'
 }
-const model=a=>esc((a.model||'Modell unbekannt').replace(/^claude-/,'').replace(/^(\w+)-(\d+)-(\d+).*$/,'$1 $2.$3').replace(/^./,x=>x.toUpperCase()))
-const title=a=>a.id==='main'?'Hauptagent':a.task||a.name
+const model=a=>esc((a.model||tr('Modell unbekannt')).replace(/^claude-/,'').replace(/^(\w+)-(\d+)-(\d+).*$/,'$1 $2.$3').replace(/^./,x=>x.toUpperCase()))
+const title=a=>a.id==='main'?tr('Hauptagent'):a.task||a.name
 const total=(list,k)=>list.reduce((n,a)=>n+(a[k]||0),0)
 function bot(i){
   const n=i%6
@@ -45,50 +45,50 @@ const hidden=s=>view().hidden.some(x=>x.type==='project'?x.key===s.cwd.toLowerCa
 const ideaKey=(s,i)=>s.id+'/'+s.ideaKey+'/'+i.id
 const ideas=s=>(s.ideas||[]).filter(i=>!view().ignored.includes(ideaKey(s,i)))
 function saveView(){
-  if(!sim)try{localStorage.setItem(prefKey,JSON.stringify(prefs))}catch{notify('Einstellung bleibt nur bis zum Neuladen erhalten.')}
+  if(!sim)try{localStorage.setItem(prefKey,JSON.stringify(prefs))}catch{notify(tr('Einstellung bleibt nur bis zum Neuladen erhalten.'))}
   render()
 }
 window.addEventListener('storage',e=>{if(e.key===prefKey){prefs=preferences();if(data&&!sim)render()}})
 
 function restoreDialog(){
-  show('Ausgeblendet',view().hidden.map((x,i)=>btn('restore',x.type==='project'?'folder':'square-terminal','<span class="truncate" title="'+esc(x.key)+'">'+esc(x.label)+'</span><span class="grow"></span><span class="mint">Einblenden</span>','pick','data-i="'+i+'"')).join('')+
-    '<p>'+btn('restoreAll','eye','Alle einblenden','link')+'</p>')
+  show(tr('Ausgeblendet'),view().hidden.map((x,i)=>btn('restore',x.type==='project'?'folder':'square-terminal','<span class="truncate" title="'+esc(x.key)+'">'+esc(x.label)+'</span><span class="grow"></span><span class="mint">'+tr('Einblenden')+'</span>','pick','data-i="'+i+'"')).join('')+
+    '<p>'+btn('restoreAll','eye',tr('Alle einblenden'),'link')+'</p>')
 }
 function ideaList(s){
   const items=ideas(s)
   if(!items.length)return ''
-  return '<section class="ideas"><div class="row violet">'+I('git-fork',16)+'<b>Parallel möglich</b><span class="grow"></span><small>Lokaler Vorschlag</small></div>'+items.map(i=>
-    '<div class="idea">'+btn('preview',null,'<div class="grow"><b>'+esc(i.title)+'</b><small>'+esc(i.reason)+'</small></div>'+I('chevron-right',17),'preview','data-i="'+i.id+'"')+btn('ignore','x','','square','data-i="'+i.id+'" title="Vorschlag ausblenden" aria-label="Vorschlag ausblenden"')+'</div>').join('')+'</section>'
+  return '<section class="ideas"><div class="row violet">'+I('git-fork',16)+'<b>'+tr('Parallel möglich')+'</b><span class="grow"></span><small>'+tr('Lokaler Vorschlag')+'</small></div>'+items.map(i=>
+    '<div class="idea">'+btn('preview',null,'<div class="grow"><b>'+esc(i.title)+'</b><small>'+esc(i.reason)+'</small></div>'+I('chevron-right',17),'preview','data-i="'+i.id+'"')+btn('ignore','x','','square','data-i="'+i.id+'" title="'+tr('Vorschlag ausblenden')+'" aria-label="'+tr('Vorschlag ausblenden')+'"')+'</div>').join('')+'</section>'
 }
 function preview(i){
   selectedIdea={idea:i.id,mode:i.mode,turn:current.agents[0].turn,session,agent:'main',kind:'spawn',sim}
   const isolated=i.mode==='worktree'
-  const hint=isolated?'Der Agent arbeitet in einer eigenen Git-Arbeitskopie. Ungespeicherte oder noch nicht eingecheckte Änderungen des Hauptagenten fehlen dort. Übernahme später separat.':'Der Agent darf Dateien lesen und durchsuchen. Er liefert seinen Entwurf oder Prüfbericht ohne Dateiänderungen.'
-  show(sim?'Simulation · Teilaufgabe':'Teilaufgabe prüfen',`<div class="proposal"><small>${esc(current.project)} · ${esc(current.title)}</small><h3>${esc(i.title)}</h3><p>${esc(i.reason)}</p><label for="job">Auftrag an den Subagenten</label><textarea id="job" maxlength="2500">${esc(i.text)}</textarea>
-    <div class="row violet">${I(isolated?'git-fork':'eye')}<b>${isolated?'Separate Git-Arbeitskopie':'Nur lesen'}</b></div><p>${hint}</p>
-    <p>${sim?'Simulierter Start ohne Tokenverbrauch.':'Ein Start verbraucht Claude-Tokens. Der Hauptagent arbeitet weiter.'}</p>
+  const hint=isolated?tr('Der Agent arbeitet in einer eigenen Git-Arbeitskopie. Ungespeicherte oder noch nicht eingecheckte Änderungen des Hauptagenten fehlen dort. Übernahme später separat.'):tr('Der Agent darf Dateien lesen und durchsuchen. Er liefert seinen Entwurf oder Prüfbericht ohne Dateiänderungen.')
+  show(sim?tr('Simulation · Teilaufgabe'):tr('Teilaufgabe prüfen'),`<div class="proposal"><small>${esc(current.project)} · ${esc(current.title)}</small><h3>${esc(i.title)}</h3><p>${esc(i.reason)}</p><label for="job">${tr('Auftrag an den Subagenten')}</label><textarea id="job" maxlength="2500">${esc(i.text)}</textarea>
+    <div class="row violet">${I(isolated?'git-fork':'eye')}<b>${isolated?tr('Separate Git-Arbeitskopie'):tr('Nur lesen')}</b></div><p>${hint}</p>
+    <p>${sim?tr('Simulierter Start ohne Tokenverbrauch.'):tr('Ein Start verbraucht Claude-Tokens. Der Hauptagent arbeitet weiter.')}</p>
     <div id="spawnStatus" role="status"></div>
-    ${current.canSpawn?btn('spawn','play',sim?'Start simulieren':'Subagent starten','primary wide'):'<p class="gold">Direkter Start benötigt den aktuellen Mod und eine aktive Hauptrunde. Bei freier Eingabe im Terminal <code>/reload-plugins</code> verwenden.</p>'}
+    ${current.canSpawn?btn('spawn','play',sim?tr('Start simulieren'):tr('Subagent starten'),'primary wide'):'<p class="gold">'+tr('Direkter Start benötigt den aktuellen Mod und eine aktive Hauptrunde. Bei freier Eingabe im Terminal <code>/reload-plugins</code> verwenden.')+'</p>'}
   </div>`)
 }
 async function spawnAgent(b){
   const job=selectedIdea
   const text=$('#job').value.trim()
   if(!text)return $('#job').focus()
-  if(job.sim!==sim||job.session!==session||hidden(current))return put('#spawnStatus','Auswahl geändert. Bitte erneut prüfen.')
+  if(job.sim!==sim||job.session!==session||hidden(current))return put('#spawnStatus',tr('Auswahl geändert. Bitte erneut prüfen.'))
   if(job.manual){
     job.description=$('#jobTitle').value.trim()||text.slice(0,56)
     job.mode=$('#mode').value
   }
   b.disabled=true
   $('#job').disabled=true
-  put('#spawnStatus','Warte auf Startbestätigung …')
+  put('#spawnStatus',tr('Warte auf Startbestätigung …'))
   try{
     const r=await api(job.sim?'/demo':'/act',{...job,text})
-    if(!r.started)throw Error('Kein Start bestätigt. Bitte Hierarchie prüfen.')
+    if(!r.started)throw Error(tr('Kein Start bestätigt. Bitte Hierarchie prüfen.'))
     if(selectedIdea===job&&$('#job'))dialog.close()
     if(job.session===session&&job.sim===sim)focusId=r.started
-    notify(job.sim?'Simulation · Subagent hinzugefügt':'Claude hat den Subagenten gestartet.')
+    notify(job.sim?tr('Simulation · Subagent hinzugefügt'):tr('Claude hat den Subagenten gestartet.'))
     await refresh()
     const card=[...document.querySelectorAll('.agent')].find(x=>x.dataset.a===r.started)
     card?.scrollIntoView({block:'nearest'})
@@ -101,9 +101,9 @@ function notify(msg){clearTimeout(toaster);$('#toast').hidden=false;$('#toast').
 async function api(url,body){
   const headers={'X-Supervisor':'1','Content-Type':'application/json'}
   if(url==='/state')headers['X-Visible-Sessions']=visible.map(s=>s.id).join(',')
-  const res=await fetch(url,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined})
+  const res=await fetch(url,{headers,method:body?'POST':'GET',body:body?JSON.stringify({...body,lang}):undefined})
   const obj=await res.json()
-  if(!res.ok)throw Error(obj.error||'Verbindung fehlgeschlagen')
+  if(!res.ok)throw Error(tr(obj.error?.replace(/^Error: /,''))||tr('Verbindung fehlgeschlagen'))
   return obj
 }
 async function refresh(){
@@ -111,11 +111,11 @@ async function refresh(){
   try{
     const x=await api(sim?'/demo':'/state')
     if(n!==serial)return
-    data=x
+    data=localize(x)
     if(x.projects)projects=x.projects
     if(starting&&!sim&&x.sessions.some(s=>s.id===starting)){
       session=starting;focusId='main';starting=null
-      notify('Claude-Session erkannt')
+      notify(tr('Claude-Session erkannt'))
     }
     if(x.launcher)launcher=x.launcher
     render()
@@ -123,11 +123,11 @@ async function refresh(){
     updateChat()
     updateInbox()
     advisorUpdate()
-  }catch(e){console.error(e);put('#live',dot('failed')+' Offline · letzter Stand')}
+  }catch(e){console.error(e);put('#live',dot('failed')+' '+tr('Offline · letzter Stand'))}
 }
 function quota(kind){return data.limits.find(x=>x.kind===kind&&(!x.resetsAt||Date.parse(x.resetsAt)>data.now))}
 function limits(){
-  return [['five_hour','5 Std.'],['seven_day','7 Tage']].map(([key,l])=>{
+  return [['five_hour',tr('5 Std.')],['seven_day',tr('7 Tage')]].map(([key,l])=>{
     const v=quota(key)?.percentUsed
     return `<div class="quota"><span>${l}</span><div class="track"><i style="width:${Math.min(100,v||0)}%" class="${v>89?'bgold':''}"></i></div><b>${v==null?'–':Math.round(v)+' %'}</b></div>`
   }).join('')
@@ -136,45 +136,45 @@ function summary(){
   const active=all.filter(a=>a.state==='busy').length, wait=all.filter(a=>a.state==='waiting').length
   const tokens=total(all,'tokens'),out=total(all,'output'),errors=alerts.filter(a=>a.level===2).length
   const card=(name,k,c,value,sub,action,extra='')=>`<button class="metric" data-act="${action}"><div class="row"><span class="tile ${c}">${I(k,18)}</span>${name}${I('chevron-right',14)}</div>${value?'<strong>'+value+'</strong>':''}${extra}<small>${sub}</small></button>`
-  return card('Agenten','bot','mint',active+' <em>aktiv</em>',all.length+' gesamt · '+wait+' wartend','agents')+
-    card('Warnungen','bell','gold',String(alerts.length),errors?errors+' kritisch':alerts.length?'Prüfung empfohlen':'Keine offenen Hinweise','alerts')+
-    card('Tokens','coins','violet',tokens?fmt(tokens):'–',fmt(out)+' Ausgabe · ohne Cache-Lesen','tokens')+
-    card('Abo-Verbrauch','gauge','sky','',sim?'Beispielwerte':data.taken?'Stand '+date(data.taken):'Mod verbinden','limits',limits())
+  return card(tr('Agenten'),'bot','mint',active+' <em>'+tr('aktiv')+'</em>',all.length+' '+tr('gesamt')+' · '+wait+' '+tr('wartend'),'agents')+
+    card(tr('Warnungen'),'bell','gold',String(alerts.length),errors?errors+' '+tr('kritisch'):alerts.length?tr('Prüfung empfohlen'):tr('Keine offenen Hinweise'),'alerts')+
+    card('Tokens','coins','violet',tokens?fmt(tokens):'–',fmt(out)+' '+tr('Ausgabe · ohne Cache-Lesen'),'tokens')+
+    card(tr('Abo-Verbrauch'),'gauge','sky','',sim?tr('Beispielwerte'):data.taken?tr('Stand')+' '+date(data.taken):tr('Mod verbinden'),'limits',limits())
 }
 
 function node(a,depth){
   const n=current.agents.indexOf(a),event=a.trail.at(-1),warn=current.alerts.find(x=>x.id===a.id)
-  const detail=a.ask?'Freigabe':a.delegating?'Team aktiv':event?.name==='SubagentHandback'?'Ergebnis übergeben':event?.name||''
+  const detail=a.ask?tr('Freigabe'):a.delegating?tr('Team aktiv'):event?.name==='SubagentHandback'?tr('Ergebnis übergeben'):event?.name||''
   const selected=focusId===a.id
   return `<div class="branch ${depth?'child':''}" style="--depth:${Math.min(depth,4)}"><button data-act="agent" data-a="${a.id}" class="agent ${n===0?'leader':''} ${selected?'chosen':''} ${warn?'attention':''}">
-    ${bot(n)}<div class="identity grow"><div class="row"><b class="truncate" title="${esc(title(a))}">${esc(title(a))}</b>${unread(current,a)?'<span class="newBadge">Neu</span>':''}${warn?'<span class="gold">'+I('warn',15)+'</span>':''}</div>
+    ${bot(n)}<div class="identity grow"><div class="row"><b class="truncate" title="${esc(title(a))}">${esc(title(a))}</b>${unread(current,a)?'<span class="newBadge">'+tr('Neu')+'</span>':''}${warn?'<span class="gold">'+I('warn',15)+'</span>':''}</div>
     <div class="meta row"><span>${model(a)}</span>${detail?' <i></i><span class="truncate">'+esc(detail)+'</span>':''}</div></div>
-    <div class="end">${status(a)}<div class="meta">${fmt(a.tokens)} Tok.</div></div>${I('chevron-right',15)}
+    <div class="end">${status(a)}<div class="meta">${fmt(a.tokens)} ${tr('Tok.')}</div></div>${I('chevron-right',15)}
     </button></div>`
 }
 function tree(){
-  if(!current)return view().hidden.length?empty('hide','Keine sichtbare Session','Über „Ausgeblendet“ links kannst du Sessions wieder einblenden.'):empty('radio','Keine laufende Session','Starte Claude Code in deinem Terminal.')
+  if(!current)return view().hidden.length?empty('hide',tr('Keine sichtbare Session'),tr('Über „Ausgeblendet“ links kannst du Sessions wieder einblenden.')):data.claude===false?empty('warn',tr('Claude Code wurde nicht gefunden'),tr('Installiere Claude Code und melde dich an. Die Simulation funktioniert auch ohne. Diagnose im Ordner der App: <code>node cli.mjs doctor</code>')):empty('radio',tr('Keine laufende Session'),tr('Starte Claude Code in deinem Terminal.'))
   const main=current.agents[0]
-  return '<div class="sessionActions"><b class="truncate" title="'+esc(current.title)+'">'+esc(current.title)+'</b><div class="row">'+btn('mainChat','message-square','Chat','primary')+inboxButton(current)+advisorButton(current)+btn('custom','git-fork','Subagent starten')+btn('confirmExit','circle-stop','','square danger','data-s="'+current.id+'" aria-label="Session schließen" title="Session schließen"')+'</div></div>'+
+  return '<div class="sessionActions"><b class="truncate" title="'+esc(current.title)+'">'+esc(current.title)+'</b><div class="row">'+btn('mainChat','message-square','Chat','primary')+inboxButton(current)+advisorButton(current)+btn('custom','git-fork',tr('Subagent starten'))+btn('confirmExit','circle-stop','','square danger','data-s="'+current.id+'" aria-label="'+tr('Session schließen')+'" title="'+tr('Session schließen')+'"')+'</div></div>'+
     advisorStrip(current)+
-    (!sim&&!current.online&&current.remote?'<div class="remoteHint"><small>Nur Weiterleitung · Direkte Steuerung in Claude</small>'+remoteLink(current,main.state==='waiting'?'In Claude beantworten':'In Claude öffnen')+'</div>':'')+
-    (main.finished||main.ask?.interview||main.state==='waiting'&&!main.ask?btn('mainChat',main.finished&&!main.interview?'circle-check':'circle-question-mark','<span class="grow"><b>'+stateLabel(main)+'</b><small>'+esc(main.ask?.interview?JSON.parse(main.ask.input).questions[0].question:main.waitingQuestion||main.preview||'Im Chat lesen')+'</small></span>'+I('chevron-right'),'resultCard '+(main.finished&&!main.interview?'mint':'gold')):'')+
+    (!sim&&!current.online&&current.remote?'<div class="remoteHint"><small>'+tr('Nur Weiterleitung · Direkte Steuerung in Claude')+'</small>'+remoteLink(current,main.state==='waiting'?tr('In Claude beantworten'):tr('In Claude öffnen'))+'</div>':'')+
+    (main.finished||main.ask?.interview||main.state==='waiting'&&!main.ask?btn('mainChat',main.finished&&!main.interview?'circle-check':'circle-question-mark','<span class="grow"><b>'+stateLabel(main)+'</b><small>'+esc(main.ask?.interview?JSON.parse(main.ask.input).questions[0].question:main.waitingQuestion||main.preview||tr('Im Chat lesen'))+'</small></span>'+I('chevron-right'),'resultCard '+(main.finished&&!main.interview?'mint':'gold')):'')+
     agentRows(current.agents,flat).map(({agent,depth})=>node(agent,depth)+(agent===main?ideaList(current):'')).join('')
 }
 const empty=(icon,title,sub)=>`<div class="empty">${I(icon,30)}<h3>${title}</h3><p>${sub}</p></div>`
 function warning(w){
-  if(w.limit)return `<article class="warning amber"><div class="row">${I('gauge')}<b>Abo fast ausgeschöpft</b></div><p>${w.limit==='five_hour'?'5 Stunden':'7 Tage'} · ${Math.round(quota(w.limit).percentUsed)} % verbraucht.</p><p>Verschiebe weitere parallele Aufträge bis zum nächsten Reset.</p>${btn('limits',null,'Messung prüfen','action')}</article>`
+  if(w.limit)return `<article class="warning amber"><div class="row">${I('gauge')}<b>${tr('Abo fast ausgeschöpft')}</b></div><p>${w.limit==='five_hour'?tr('5 Stunden'):tr('7 Tage')} · ${Math.round(quota(w.limit).percentUsed)} ${tr('% verbraucht.')}</p><p>${tr('Verschiebe weitere parallele Aufträge bis zum nächsten Reset.')}</p>${btn('limits',null,tr('Messung prüfen'),'action')}</article>`
   const s=w.s,a=s.agents.find(a=>a.id===w.id)
   return `<article class="warning ${w.level===2?'red':'amber'}"><div class="row">${I(w.level===2?'warn':w.level?'bell-ring':'timer',17)}<b>${esc(w.title)}</b></div><small>${esc(s.project)} · ${esc(a.id==='main'?s.title:title(a))}</small><p>${esc(w.reason)}</p><p class="advice">${esc(w.action)}</p>
-    ${btn('alert',null,a.ask?.interview?'Frage beantworten':a.ask?'Freigabe prüfen':a.state==='waiting'?'Eingabe ansehen':'Agent ansehen','action','data-s="'+s.id+'" data-a="'+a.id+'"').replace('</button>',I('arrow-right',14)+'</button>')}</article>`
+    ${btn('alert',null,a.ask?.interview?tr('Frage beantworten'):a.ask?tr('Freigabe prüfen'):a.state==='waiting'?tr('Eingabe ansehen'):tr('Agent ansehen'),'action','data-s="'+s.id+'" data-a="'+a.id+'"').replace('</button>',I('arrow-right',14)+'</button>')}</article>`
 }
 function duration(ms){
   const s=Math.max(0,Math.round(ms/1000))
   return s<60?s+' s':Math.floor(s/60)+' min '+s%60+' s'
 }
 function actionRow(e,done){
-  const dur=e.end?duration(e.end-e.ts):e.state==='open'&&!done?'offen':''
-  return `<div class="event"><div class="row">${I('square-terminal',15)}<b class="truncate">${esc(e.name)}</b><small>${time(e.ts)}</small><span class="grow"></span><small>${dur}</small>${e.state==='ok'?'<span class="mint">'+I('check',15)+'</span>':e.state==='error'?'<span class="red">'+I('x',15)+'</span>':I('clock-3',14)}</div><small>${esc([e.detail,e.file].filter(Boolean).join(' · '))}</small></div>`
+  const dur=e.end?duration(e.end-e.ts):e.state==='open'&&!done?tr('offen'):''
+  return `<div class="event"><div class="row">${I('square-terminal',15)}<b class="truncate">${esc(e.name)}</b><small>${time(e.ts)}</small><span class="grow"></span><small>${dur}</small>${e.state==='ok'?'<span class="mint">'+I('check',15)+'</span>':e.state==='error'?'<span class="red">'+I('x',15)+'</span>':I('clock-3',14)}</div><small>${esc([trParts(e.detail),e.file].filter(Boolean).join(' · '))}</small></div>`
 }
 function timing(a,expanded=false){
   const x=a.stats
@@ -182,32 +182,32 @@ function timing(a,expanded=false){
   const done=['done','stopped','failed','unknown'].includes(a.state)
   const end=done?a.last:data.now,ms=end-x.start
   const pct=Math.min(100,Math.round(100*x.ms/Math.max(ms,1)))
-  const budget=x.budget?'Vorgabe · ca. '+x.budget.minutes+' min '+(x.budget.device?'Gerätezeit':''):''
+  const budget=x.budget?tr('Vorgabe · ca.')+' '+x.budget.minutes+' min '+(x.budget.device?tr('Gerätezeit'):''):''
   const stalls=a.trail.filter(t=>t.detail?.includes('Pause ')&&t.detail?.includes('DASH-Messung'))
-  const tip=stalls.length>=2?'Vor der nächsten DASH-Messung den Abruf des Manifests und der ersten Segmente bestätigen. Erst dann den Messzeitraum starten.':x.pauses>=3?'Vor langen Pausen das Startsignal prüfen. Bei ausbleibendem Fortschritt einen Zwischenstand melden.':''
-  return `<section class="timing"><div class="row"><b>${duration(ms)}</b><span class="grow"></span><small>${time(x.start)} – ${done?time(end):'jetzt'}</small></div>
+  const tip=stalls.length>=2?tr('Vor der nächsten DASH-Messung den Abruf des Manifests und der ersten Segmente bestätigen. Erst dann den Messzeitraum starten.'):x.pauses>=3?tr('Vor langen Pausen das Startsignal prüfen. Bei ausbleibendem Fortschritt einen Zwischenstand melden.'):''
+  return `<section class="timing"><div class="row"><b>${duration(ms)}</b><span class="grow"></span><small>${time(x.start)} – ${done?time(end):tr('jetzt')}</small></div>
     ${budget?'<small>'+budget+'</small>':''}
-    <div class="track"><i style="width:${pct}%"></i></div><div class="row"><small>In Werkzeugaufrufen</small><span class="grow"></span><b>${duration(x.ms)}</b></div>
-    <p>${x.count} Aktionen · ${x.errors} Tool-Fehler<br>${x.slow} Aufrufe ab 1 min · ${x.pauses} mit Pause</p>
-    ${expanded?'<small>Zeit zwischen Aufruf und Ergebnis, Überschneidungen einmal gezählt. Enthält Messungen und Wartezeiten. Die Gerätezeit wird separat vom Agenten gemeldet. Ein erfolgreicher Werkzeugaufruf sagt nichts über das Testergebnis aus.</small>':btn('time','timer','Laufzeit aufschlüsseln','link')}
-    </section>${tip?'<p class="tip"><b>Empfehlung</b><br>'+tip+'</p>':''}`
+    <div class="track"><i style="width:${pct}%"></i></div><div class="row"><small>${tr('In Werkzeugaufrufen')}</small><span class="grow"></span><b>${duration(x.ms)}</b></div>
+    <p>${x.count} ${tr('Aktionen')} · ${x.errors} ${tr('Tool-Fehler<br>')}${x.slow} ${tr('Aufrufe ab 1 min')} · ${x.pauses} ${tr('mit Pause')}</p>
+    ${expanded?'<small>'+tr('Zeit zwischen Aufruf und Ergebnis, Überschneidungen einmal gezählt. Enthält Messungen und Wartezeiten. Die Gerätezeit wird separat vom Agenten gemeldet. Ein erfolgreicher Werkzeugaufruf sagt nichts über das Testergebnis aus.')+'</small>':btn('time','timer',tr('Laufzeit aufschlüsseln'),'link')}
+    </section>${tip?'<p class="tip"><b>'+tr('Empfehlung')+'</b><br>'+tip+'</p>':''}`
 }
 function inspector(a){
   const n=current.agents.indexOf(a),w=alerts.find(x=>x.s===current&&x.id===a.id)
   const can=current.online||current.via
   return `<div class="inspect"><div class="row">${bot(n)}<div class="grow"><h3>${esc(title(a))}</h3><small>${model(a)} · ${stateLabel(a)}</small></div></div>
     ${n===0?'<p>'+esc(current.title)+'</p>':''}
-    <div class="facts"><div>Tokens <b>${fmt(a.tokens)}</b></div><div>Letztes Signal <b>${age(a.last)}</b></div></div>
+    <div class="facts"><div>Tokens <b>${fmt(a.tokens)}</b></div><div>${tr('Letztes Signal')} <b>${age(a.last)}</b></div></div>
     ${w?'<p class="gold">'+esc(w.title)+' · '+esc(w.action)+'</p>':''}
-    ${a.ask?.interview?btn('message','circle-question-mark','Frage beantworten','primary wide'):a.ask?btn('permission','shield-check','Freigabe prüfen','primary wide'):''}
-    ${a.note?'<p>Deine Nachricht · '+esc(a.note)+'</p>':''}${a.outcome?'<p class="mint">'+esc(a.outcome)+'</p>':''}
-    ${a.report?btn('report','book-open','Abschlussbericht lesen','primary wide'):''}
-    <div class="buttons">${btn('message','message-square',can?'Nachrichten':'Verlauf','wide '+(can?'primary':''))}${a.turn?btn('stop','square','Stopp','danger'):''}</div>
-    ${a.state==='done'?'<p class="hint">Beendet · Eine Nachricht kann eine neue Runde starten.</p>':''}
-    ${current.online?'':'<p class="hint">'+(current.via?(n?'Über den Hauptagenten':'Nachrichten an Hauptagent möglich'):'Lesemodus')+' · '+btn('help',null,'Direkt verbinden','link')+'</p>'}
+    ${a.ask?.interview?btn('message','circle-question-mark',tr('Frage beantworten'),'primary wide'):a.ask?btn('permission','shield-check',tr('Freigabe prüfen'),'primary wide'):''}
+    ${a.note?'<p>'+tr('Deine Nachricht')+' · '+esc(a.note)+'</p>':''}${a.outcome?'<p class="mint">'+esc(a.outcome)+'</p>':''}
+    ${a.report?btn('report','book-open',tr('Abschlussbericht lesen'),'primary wide'):''}
+    <div class="buttons">${btn('message','message-square',can?tr('Nachrichten'):tr('Verlauf'),'wide '+(can?'primary':''))}${a.turn?btn('stop','square',tr('Stopp'),'danger'):''}</div>
+    ${a.state==='done'?'<p class="hint">'+tr('Beendet · Eine Nachricht kann eine neue Runde starten.')+'</p>':''}
+    ${current.online?'':'<p class="hint">'+(current.via?(n?tr('Über den Hauptagenten'):tr('Nachrichten an Hauptagent möglich')):tr('Lesemodus'))+' · '+btn('help',null,tr('Direkt verbinden'),'link')+'</p>'}
     ${timing(a)}
-    <h4>Letzte Aktionen</h4>
-    ${a.trail.slice(-12).reverse().map(e=>actionRow(e,a.state==='done')).join('')||'<small>Noch keine Werkzeugaufrufe.</small>'}
+    <h4>${tr('Letzte Aktionen')}</h4>
+    ${a.trail.slice(-12).reverse().map(e=>actionRow(e,a.state==='done')).join('')||'<small>'+tr('Noch keine Werkzeugaufrufe.')+'</small>'}
     </div>`
 }
 function render(){
@@ -230,18 +230,18 @@ function render(){
   put('#live',sim?dot('waiting')+' Simulation':dot('busy')+' Live <span>·</span> '+time(data.now))
   teamStatus()
   put('#settings',I('settings-2',18))
-  put('#simulate',I(sim?'radio':'flask-conical')+(sim?'Live-Ansicht':'Simulation'))
-  put('#banner',sim?'<div class="row">'+I('flask-conical')+' Simulation · Alle Daten und Eingriffe sind simuliert.<span class="grow"></span>'+btn('reset','rotate-ccw','Zurücksetzen','link')+'</div>':'')
+  put('#simulate',I(sim?'radio':'flask-conical')+(sim?tr('Live-Ansicht'):'Simulation'))
+  put('#banner',sim?'<div class="row">'+I('flask-conical')+' '+tr('Simulation · Alle Daten und Eingriffe sind simuliert.')+'<span class="grow"></span>'+btn('reset','rotate-ccw',tr('Zurücksetzen'),'link')+'</div>':'')
   put('#metrics',summary())
-  put('#sh','Projekte <span class="count">'+new Set(sessions.map(s=>s.cwd.toLowerCase())).size+'</span><div class="grow"></div>'+square('search','search','Suche'))
-  put('#hiddenBar',view().hidden.length?btn('hidden','hide','Ausgeblendet · '+view().hidden.length,'wide'):'')
+  put('#sh',tr('Projekte')+' <span class="count">'+new Set(sessions.map(s=>s.cwd.toLowerCase())).size+'</span><div class="grow"></div>'+square('search','search',tr('Suche')))
+  put('#hiddenBar',view().hidden.length?btn('hidden','hide',tr('Ausgeblendet')+' · '+view().hidden.length,'wide'):'')
   put('#sessions',projectList(sessions))
-  put('#connect',sim?btn('help','plug','Session verbinden','wide'):btn('new','square-terminal','Claude starten','wide')+btn('help','plug','Verbinden','wide'))
-  put('#mh',I('network',19)+'<span class="truncate">'+esc(current?.project||'Agenten')+'</span><span class="count">'+(current?.agents.length===1?'1 Agent':(current?.agents.length||0)+' Agenten')+'</span><div class="grow"></div><div class="switch">'+square('tree','network','Hierarchie',!flat)+square('list','list','Liste',flat)+'</div>')
+  put('#connect',sim?btn('help','plug',tr('Session verbinden'),'wide'):btn('new','square-terminal',tr('Claude starten'),'wide')+btn('help','plug',tr('Verbinden'),'wide'))
+  put('#mh',I('network',19)+'<span class="truncate">'+esc(current?.project||tr('Agenten'))+'</span><span class="count">'+(current?.agents.length===1?'1 Agent':(current?.agents.length||0)+' '+tr('Agenten'))+'</span><div class="grow"></div><div class="switch">'+square('tree','network',tr('Hierarchie'),!flat)+square('list','list',tr('Liste'),flat)+'</div>')
   put('#map',tree())
-  put('#caption',current?I(current.online?'plug':current.via?'message-square':'eye',15)+(current.online?'Steuerung verbunden':current.via?'Nachrichten über Hauptagent':'Nur Beobachtung')+'<span class="grow"></span>'+(sim?'Simulation':'PID '+current.pid):'')
-  put('#rh',a?square('alerts','arrow-left','Zu den Warnungen')+'Agentendetails<div class="grow"></div>'+square('alerts','x','Schließen'):I('bell',18)+'Warnungen <span class="count '+(alerts.length?'gold':'')+'">'+alerts.length+'</span>')
-  put('#right',a?inspector(a):alerts.map(warning).join('')||empty('circle-check','Alles ruhig','Keine offenen Warnungen in den laufenden Sessions.'))
+  put('#caption',current?I(current.online?'plug':current.via?'message-square':'eye',15)+(current.online?tr('Steuerung verbunden'):current.via?tr('Nachrichten über Hauptagent'):tr('Nur Beobachtung'))+'<span class="grow"></span>'+(sim?'Simulation':'PID '+current.pid):'')
+  put('#rh',a?square('alerts','arrow-left',tr('Zu den Warnungen'))+tr('Agentendetails')+'<div class="grow"></div>'+square('alerts','x',tr('Schließen')):I('bell',18)+tr('Warnungen')+' <span class="count '+(alerts.length?'gold':'')+'">'+alerts.length+'</span>')
+  put('#right',a?inspector(a):alerts.map(warning).join('')||empty('circle-check',tr('Alles ruhig'),tr('Keine offenen Warnungen in den laufenden Sessions.')))
 }
 
 const dialog=$('#modal')
@@ -250,28 +250,34 @@ function show(name,content){
   if(dialog.open)dialog.close()
   dialog.classList.remove('maxChat')
   dialog.scrollTop=0
-  dialog.innerHTML='<div class="heading">'+name+'<div class="grow"></div>'+square('close','x','Schließen')+'</div><div class="body">'+content+'</div>'
+  dialog.innerHTML='<div class="heading">'+name+'<div class="grow"></div>'+square('close','x',tr('Schließen'))+'</div><div class="body">'+content+'</div>'
   if(!dialog.open)dialog.showModal()
 }
 function help(){
-  show('Session verbinden',`<h4>Claude starten</h4>
-  <p>Wähle einen Projektordner, ein Modell und bei Bedarf den Interviewmodus. Neue Sessions öffnen standardmäßig Tabs in einem gemeinsamen Windows Terminal. Bereits laufende Fenster bleiben erhalten.</p>
-  <p>Bei älteren Sessions den Mod bei freier Eingabe mit <code>/reload-plugins</code> aktualisieren. Schon offene Fragen dort abschließen, wo Claude sie gestellt hat. Neue Auswahlfragen erscheinen bei geöffneter Live-Ansicht für bis zu drei Minuten im Chat.</p>
-  <h4>Weitere Ordner</h4><p>Für eine steuerbare Session außerhalb des Entwicklungsordners diesen Befehl in PowerShell im Projekt ausführen.</p>
-  <div class="code"><code id="cmd">&amp; '${esc(launcher.replaceAll("'","''"))}'</code>${square('copy','copy','Befehl kopieren')}</div>
-  <p>Der Starter lädt den lokalen Mod für diese Session. Nachrichten und Subagenten können regulären Claude-Verbrauch auslösen.</p>
-  <h4>Lokale Erkennung</h4><p>Die Ansicht prüft laufende Prozesse und Claude-Protokolle. Bei Subagenten ohne Mod bedeutet „Aktiv“ ein Signal innerhalb von zwei Minuten. „Unklar“ bedeutet, dass ein Abschlusssignal fehlt.</p>
-  <p>Warnungen erscheinen bei drei Fehlern oder fünf gleichen Aktionen in fünf Minuten, drei Minuten ohne Signal, 45 Minuten Laufzeit und offenen Eingaben. Freigaben wechseln nach 35 Sekunden zurück ins Terminal.</p>
-  <small>Lokaler Monitor · 127.0.0.1 · Die optionalen Assistenten nutzen nach dem Start Anthropic oder OpenAI.</small>`)
+  show(tr('Session verbinden'),`<h4>${tr('Claude starten')}</h4>
+  <p>${tr('Wähle einen Projektordner, ein Modell und bei Bedarf den Interviewmodus. Neue Sessions öffnen sich in einem Terminal, unter Windows Terminal als Tabs. Bereits laufende Fenster bleiben erhalten.')}</p>
+  <p>${tr('Bei älteren Sessions den Mod bei freier Eingabe mit <code>/reload-plugins</code> aktualisieren. Schon offene Fragen dort abschließen, wo Claude sie gestellt hat. Neue Auswahlfragen erscheinen bei geöffneter Live-Ansicht für bis zu drei Minuten im Chat.')}</p>
+  <h4>${tr('Weitere Ordner')}</h4><p>${tr('Für eine steuerbare Session außerhalb des Entwicklungsordners diesen Befehl im Terminal im Projektordner ausführen (unter Windows in PowerShell).')}</p>
+  <div class="code"><code id="cmd">${esc(launcher)}</code>${square('copy','copy',tr('Befehl kopieren'))}</div>
+  <p>${tr('Der Starter lädt den lokalen Mod für diese Session. Nachrichten und Subagenten können regulären Claude-Verbrauch auslösen.')}</p>
+  <h4>${tr('Lokale Erkennung')}</h4><p>${tr('Die Ansicht prüft laufende Prozesse und Claude-Protokolle. Bei Subagenten ohne Mod bedeutet „Aktiv“ ein Signal innerhalb von zwei Minuten. „Unklar“ bedeutet, dass ein Abschlusssignal fehlt.')}</p>
+  <p>${tr('Warnungen erscheinen bei drei Fehlern oder fünf gleichen Aktionen in fünf Minuten, drei Minuten ohne Signal, 45 Minuten Laufzeit und offenen Eingaben. Freigaben wechseln nach 35 Sekunden zurück ins Terminal.')}</p>
+  <small>${tr('Lokaler Monitor · 127.0.0.1 · Die optionalen Assistenten nutzen nach dem Start Anthropic oder OpenAI.')}</small>`)
 }
 function metricDialog(act){
-  if(act==='limits')return show('Abo-Verbrauch',limits()+'<p>'+(sim?'Simulierte Werte.':data.taken?'Zuletzt vom Mod gemeldet am '+date(data.taken)+' Uhr. Die Werte gelten für das gesamte Konto und werden bei neuen Messungen aktualisiert.':'Noch keine Messung. Der Mod übermittelt verfügbare Daten nach einer Modellantwort.')+'</p>'+data.limits.filter(x=>x.resetsAt&&quota(x.kind)).map(x=>'<p>'+(x.kind==='five_hour'?'5 Stunden':'7 Tage')+' · Reset '+date(x.resetsAt)+'</p>').join('')+btn('help','plug','Session verbinden'))
-  if(act==='agents')return show('Sichtbare Agenten',visible.map(s=>'<h4>'+esc(s.title)+'</h4>'+agentRows(s.agents,true).map(({agent:a})=>`<button class="pick" data-act="alert" data-s="${s.id}" data-a="${a.id}"><span class="truncate">${esc(title(a))}</span><span class="grow"></span>${status(a)}</button>`).join('')).join('')||'Keine sichtbare Session.')
-  show('Tokenverbrauch',`<p>Seit Beginn der sichtbaren Sessions, inklusive ihrer Unteragenten. Cache-Lesezugriffe werden separat gezählt. Protokollwerte können unvollständig sein.</p>
-  ${[['Eingabe',total(all,'tokens')-total(all,'output')-total(all,'written')],['Cache-Schreiben',total(all,'written')],['Ausgabe',total(all,'output')],['Summe',total(all,'tokens')],['Cache-Lesen separat',total(all,'cache')]].map(([k,v])=>'<p class="row">'+k+'<span class="grow"></span><b>'+num(v)+'</b></p>').join('')}
-  <h4>Höchster Verbrauch</h4>${visible.flatMap(s=>s.agents.map(a=>({a,s}))).sort((x,y)=>y.a.tokens-x.a.tokens).slice(0,6).map(({a,s})=>`<button class="pick" data-act="alert" data-s="${s.id}" data-a="${a.id}"><span class="truncate">${esc(a.id==='main'?s.title:title(a))}</span><span class="grow"></span>${fmt(a.tokens)}</button>`).join('')}`)
+  if(act==='limits')return show(tr('Abo-Verbrauch'),limits()+'<p>'+(sim?tr('Simulierte Werte.'):data.taken?tr('Zuletzt vom Mod gemeldet am')+' '+date(data.taken)+' '+tr('Uhr. Die Werte gelten für das gesamte Konto und werden bei neuen Messungen aktualisiert.'):tr('Noch keine Messung. Der Mod übermittelt verfügbare Daten nach einer Modellantwort.'))+'</p>'+data.limits.filter(x=>x.resetsAt&&quota(x.kind)).map(x=>'<p>'+(x.kind==='five_hour'?tr('5 Stunden'):tr('7 Tage'))+' · Reset '+date(x.resetsAt)+'</p>').join('')+btn('help','plug',tr('Session verbinden')))
+  if(act==='agents')return show(tr('Sichtbare Agenten'),visible.map(s=>'<h4>'+esc(s.title)+'</h4>'+agentRows(s.agents,true).map(({agent:a})=>`<button class="pick" data-act="alert" data-s="${s.id}" data-a="${a.id}"><span class="truncate">${esc(title(a))}</span><span class="grow"></span>${status(a)}</button>`).join('')).join('')||tr('Keine sichtbare Session.'))
+  show(tr('Tokenverbrauch'),`<p>${tr('Seit Beginn der sichtbaren Sessions, inklusive ihrer Unteragenten. Cache-Lesezugriffe werden separat gezählt. Protokollwerte können unvollständig sein.')}</p>
+  ${[[tr('Eingabe'),total(all,'tokens')-total(all,'output')-total(all,'written')],[tr('Cache-Schreiben'),total(all,'written')],[tr('Ausgabe'),total(all,'output')],[tr('Summe'),total(all,'tokens')],[tr('Cache-Lesen separat'),total(all,'cache')]].map(([k,v])=>'<p class="row">'+k+'<span class="grow"></span><b>'+num(v)+'</b></p>').join('')}
+  <h4>${tr('Höchster Verbrauch')}</h4>${visible.flatMap(s=>s.agents.map(a=>({a,s}))).sort((x,y)=>y.a.tokens-x.a.tokens).slice(0,6).map(({a,s})=>`<button class="pick" data-act="alert" data-s="${s.id}" data-a="${a.id}"><span class="truncate">${esc(a.id==='main'?s.title:title(a))}</span><span class="grow"></span>${fmt(a.tokens)}</button>`).join('')}`)
 }
-const drafts=new Map()
+const drafts=new Map((()=>{
+  try{
+    const saved=JSON.parse(sessionStorage.getItem('supervisor.drafts'))||[]
+    sessionStorage.removeItem('supervisor.drafts')
+    return saved
+  }catch{return []}
+})())
 async function loadHistory(){
   const box=$('#history')
   if(!box||box.loading)return
@@ -281,7 +287,7 @@ async function loadHistory(){
   try{
     const messages=sim?(a.history||[]):(await api('/messages',{session:s.id,agent:a.id})).messages
     if(box!==$('#history'))return
-    const html=messages.map(m=>`<section class="bubble ${m.mine?'mine':''}"><small>${m.mine?(m.relay?'Du · an Hauptagent übergeben':'Du'):m.report?'Abschlussbericht':m.question?'Rückfrage':'Agent'} · ${date(m.ts)}</small><div>${esc(m.text)}</div></section>`).join('')||'<p class="hint">Noch keine Textbeiträge für diesen Agenten.</p>'
+    const html=messages.map(m=>`<section class="bubble ${m.mine?'mine':''}"><small>${m.mine?(m.relay?tr('Du · an Hauptagent übergeben'):tr('Du')):m.report?tr('Abschlussbericht'):m.question?tr('Rückfrage'):'Agent'} · ${date(m.ts)}</small><div>${esc(m.question?m.text.replaceAll('(Mehrfachauswahl)',tr('(Mehrfachauswahl)')):m.text)}</div></section>`).join('')||'<p class="hint">'+tr('Noch keine Textbeiträge für diesen Agenten.')+'</p>'
     const bottom=!box.last||box.scrollHeight-box.scrollTop-box.clientHeight<45
     put('#history',html)
     const last=messages.at(-1)
@@ -300,30 +306,30 @@ function chat(ag){
   target.via=current.via
   target.resume=finished
   const draftKey=session+'/'+ag.id
-  const route=sim?'Simulation':current.online?'Direkt an '+title(ag):indirect?'Über den Hauptagenten':enabled?'An den Hauptagenten':'Nur Lesen'
-  const hint=sim?'Simulierter Chat ohne Tokenverbrauch.':!enabled?'Für Direktnachrichten die Session verbinden.':indirect?'Der Hauptagent erhält deine Bitte zur Weiterleitung. Die Zustellung an den Unteragenten ist damit noch offen.':'Strg + Enter sendet · Nachrichten können Claude-Tokens verbrauchen.'
+  const route=sim?'Simulation':current.online?tr('Direkt an')+' '+title(ag):indirect?tr('Über den Hauptagenten'):enabled?tr('An den Hauptagenten'):tr('Nur Lesen')
+  const hint=sim?tr('Simulierter Chat ohne Tokenverbrauch.'):!enabled?tr('Für Direktnachrichten die Session verbinden.'):indirect?tr('Der Hauptagent erhält deine Bitte zur Weiterleitung. Die Zustellung an den Unteragenten ist damit noch offen.'):tr('Strg + Enter sendet · Nachrichten können Claude-Tokens verbrauchen.')
   const suggested=current.alerts.find(x=>x.id===ag.id)?.action||
-    (finished?'Bitte anhand der vorhandenen Ergebnisse antworten. Welche Nachweise fehlen?':'Bitte beim nächsten sicheren Schritt kurz Ergebnis, Blocker und Restzeit melden. Laufende Arbeit nicht abbrechen.')
-  const full=btn('expand',expandChat?'shrink':'expand',expandChat?'Kompakt':'Vollbild','link')
-  const closeControl=btn('confirmExit','circle-stop','','square danger','data-s="'+session+'" title="Session schließen" aria-label="Session schließen"')
+    (finished?tr('Bitte anhand der vorhandenen Ergebnisse antworten. Welche Nachweise fehlen?'):tr('Bitte beim nächsten sicheren Schritt kurz Ergebnis, Blocker und Restzeit melden. Laufende Arbeit nicht abbrechen.'))
+  const full=btn('expand',expandChat?'shrink':'expand',expandChat?tr('Kompakt'):tr('Vollbild'),'link')
+  const closeControl=btn('confirmExit','circle-stop','','square danger','data-s="'+session+'" title="'+tr('Session schließen')+'" aria-label="'+tr('Session schließen')+'"')
   show((sim?'Simulation · ':'')+'Chat '+full+closeControl,`<div class="chat"><div class="row">${bot(current.agents.indexOf(ag))}<div class="grow"><h3>${esc(title(ag))}</h3><small>${esc(current.title)} · ${model(ag)}</small></div><div id="chatStatus">${status(ag)}</div></div>
     ${!current.online&&current.remote?'<div class="chatRemote">'+remoteLink(current)+'</div>':''}
-    <div id="history" aria-label="Gespräch">Verlauf wird geladen …</div>
+    <div id="history" aria-label="${tr('Gespräch')}">${tr('Verlauf wird geladen …')}</div>
     <div id="question"></div><div id="options"></div>
     <div class="row chatTools"><b class="${indirect?'gold':'mint'} truncate">${esc(route)}</b><span class="grow"></span>
-    ${enabled&&ag.id==='main'&&!sim?'<label class="row interviewToggle"><input type="checkbox" id="chatInterview" '+(current.launch?.interview?'checked disabled':view().interviews?.[session]?'checked':'')+'>Interviewmodus</label>':''}
+    ${enabled&&ag.id==='main'&&!sim?'<label class="row interviewToggle"><input type="checkbox" id="chatInterview" '+(current.launch?.interview?'checked disabled':view().interviews?.[session]?'checked':'')+'>'+tr('Interviewmodus')+'</label>':''}
     ${ag.id==='main'?advisorButton(current):''}
-    ${enabled?btn('suggest','pencil-line','Vorschlag','link'):''}</div>
-    ${finished?'<p class="gold">Dieser Agent hat bereits abgeschlossen. Eine neue Nachricht kann ihn erneut starten.</p>':''}
-    ${enabled?'<textarea maxlength="2500" aria-label="Nachricht" placeholder="Nachricht schreiben …"></textarea>':''}
+    ${enabled?btn('suggest','pencil-line',tr('Vorschlag'),'link'):''}</div>
+    ${finished?'<p class="gold">'+tr('Dieser Agent hat bereits abgeschlossen. Eine neue Nachricht kann ihn erneut starten.')+'</p>':''}
+    ${enabled?'<textarea maxlength="2500" aria-label="'+tr('Nachricht')+'" placeholder="'+tr('Nachricht schreiben …')+'"></textarea>':''}
     <small class="chatHint">${hint}</small><div id="delivery" role="status"></div>
-    ${enabled?btn('do-message','send',indirect?'Hauptagent bitten':'Senden','primary wide'):btn('help','plug','Session verbinden','wide')}</div>`)
+    ${enabled?btn('do-message','send',indirect?tr('Hauptagent bitten'):tr('Senden'),'primary wide'):btn('help','plug',tr('Session verbinden'),'wide')}</div>`)
   if(expandChat)dialog.classList.add('maxChat')
   if($('#chatInterview'))$('#chatInterview').onchange=e=>{(view().interviews??={})[target.session]=e.target.checked;saveView()}
   if(enabled){
     const input=$('.chat textarea')
     input.value=drafts.get(draftKey)??(sim&&ag.id==='tests'?suggested:'')
-    input.onkeydown=e=>{if(e.ctrlKey&&e.key==='Enter')$('[data-act="do-message"]').click()}
+    input.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('[data-act="do-message"]').click()}
     input.oninput=()=>drafts.set(draftKey,input.value)
     $('[data-act="suggest"]').onclick=()=>{
       if(!input.value.includes(suggested))input.value=(input.value.trim()+' '+suggested).trim().slice(0,2500)
@@ -340,7 +346,7 @@ async function send(kind,button){
     payload.text=$('.chat textarea').value.trim()
     payload.interview=!!$('#chatInterview')?.checked
     if(!payload.text)return $('textarea').focus()
-    put('#delivery','Warte auf Bestätigung …')
+    put('#delivery',tr('Warte auf Bestätigung …'))
   }
   const requestTarget=target
   requestTarget.sending=true
@@ -355,7 +361,7 @@ async function send(kind,button){
         if(sim)await refresh()
         if(dialog.open&&requestTarget===target&&$('#history')){
           composer.value=''
-          put('#delivery',sim?'Simulation · Nachricht übergeben.':payload.via&&payload.agent!=='main'?'Bitte an den Hauptagenten übergeben.':'An Claude übergeben.')
+          put('#delivery',sim?tr('Simulation · Nachricht übergeben.'):payload.via&&payload.agent!=='main'?tr('Bitte an den Hauptagenten übergeben.'):tr('An Claude übergeben.'))
           await loadHistory()
           if($('#history'))$('#history').scrollTop=$('#history').scrollHeight
         }
@@ -363,7 +369,7 @@ async function send(kind,button){
       }
     }
     dialog.close()
-    notify((sim?'Simulation · ':'')+({message:'Nachricht übergeben',stop:'Stopp angefordert',allow:'Freigabe übermittelt',deny:'Ablehnung übermittelt'}[kind]))
+    notify((sim?'Simulation · ':'')+({message:tr('Nachricht übergeben'),stop:tr('Stopp angefordert'),allow:tr('Freigabe übermittelt'),deny:tr('Ablehnung übermittelt')}[kind]))
     await refresh()
   }catch(e){
     if(kind==='message'&&requestTarget===target&&$('#delivery'))put('#delivery',esc(e.message))
@@ -395,9 +401,9 @@ async function handle(b){
       const project=act==='hideProject'
       if(data.sessions.some(x=>(project?x.cwd===item.cwd:x.id===item.id)&&(x.assistant&&x.assistant.phase!=='ended'||data.team?.active&&data.team.ids.includes(x.id)))){
         dialog.close()
-        return notify('Vor dem Ausblenden bitte den aktiven Assistenten beenden.')
+        return notify(tr('Vor dem Ausblenden bitte den aktiven Assistenten beenden.'))
       }
-      v.hidden.push({type:project?'project':'session',key:project?item.cwd.toLowerCase():s,label:project?'Projekt · '+item.project:item.title})
+      v.hidden.push({type:project?'project':'session',key:project?item.cwd.toLowerCase():s,label:project?tr('Projekt')+' · '+item.project:item.title})
     }
     dialog.close()
     filter=$('#search input').value=''
@@ -421,9 +427,17 @@ async function handle(b){
     const agent=current.agents.find(x=>x.id===focusId)
     if(act==='report'){
       const {text}=await api('/report',{session,agent:agent.id})
-      return show('Abschlussbericht','<h3>'+esc(title(agent))+'</h3><p>Originaltext des Agenten · '+time(agent.last)+'</p><pre>'+esc(text)+'</pre>')
+      return show(tr('Abschlussbericht'),'<h3>'+esc(title(agent))+'</h3><p>'+tr('Originaltext des Agenten')+' · '+time(agent.last)+'</p><pre>'+esc(text)+'</pre>')
     }
-    return show('Laufzeit · '+esc(title(agent)),timing(agent,true)+'<h4>Längste abgeschlossene Aufrufe</h4>'+agent.stats.longest.map(e=>actionRow(e,true)).join('')+'<h4>Verlauf · letzte '+agent.trail.length+' Aktionen</h4>'+agent.trail.slice().reverse().map(e=>actionRow(e,agent.state==='done')).join(''))
+    return show(tr('Laufzeit')+' · '+esc(title(agent)),timing(agent,true)+'<h4>'+tr('Längste abgeschlossene Aufrufe')+'</h4>'+agent.stats.longest.map(e=>actionRow(e,true)).join('')+'<h4>'+tr('Verlauf · letzte')+' '+agent.trail.length+' '+tr('Aktionen')+'</h4>'+agent.trail.slice().reverse().map(e=>actionRow(e,agent.state==='done')).join(''))
+  }
+  if(act==='lang'){
+    // The reload keeps unsent chat drafts.
+    try{
+      localStorage.setItem(langKey,lang==='en'?'de':'en')
+      sessionStorage.setItem('supervisor.drafts',JSON.stringify([...drafts]))
+    }catch{}
+    return location.reload()
   }
   if(act==='copy'){await navigator.clipboard.writeText($('#cmd').textContent);b.innerHTML=I('check');return}
   if(act==='search'){$('#search').hidden=!$('#search').hidden;filter=$('#search input').value='';$('#search input').focus()}
@@ -445,12 +459,12 @@ async function handle(b){
   }
   if(['stop','permission','message'].includes(act)){
     const ag=current.agents.find(x=>x.id===(act==='permission'&&dialog.open&&$('#history')?target.agent:focusId))
-    if(!ag||act==='permission'&&!ag.ask)return notify('Anfrage nicht mehr offen.')
+    if(!ag||act==='permission'&&!ag.ask)return notify(tr('Anfrage nicht mehr offen.'))
     target={session,agent:ag.id,turn:ag.turn,ask:ag.ask?.id,copy:!current.online,resume:ag.state==='done'}
     const who='<p>'+esc(current.title)+' · '+esc(title(ag))+'</p>'
     const prefix=sim?'Simulation · ':''
-    if(act==='stop')return show(prefix+'Runde stoppen?',who+'<p>Bricht die aktuelle Runde ab. Bereits ausgeführte Änderungen bleiben erhalten.</p><div class="buttons">'+btn('close',null,'Abbrechen')+btn('do-stop','square','Runde stoppen','danger')+'</div>')
-    if(act==='permission')return show(prefix+'Freigabe · '+esc(ag.ask.name),who+'<pre>'+esc(ag.ask.input)+'</pre><div class="buttons">'+btn('do-deny','x','Ablehnen','danger')+btn('do-allow','check','Einmal erlauben','primary')+'</div>')
+    if(act==='stop')return show(prefix+tr('Runde stoppen?'),who+'<p>'+tr('Bricht die aktuelle Runde ab. Bereits ausgeführte Änderungen bleiben erhalten.')+'</p><div class="buttons">'+btn('close',null,tr('Abbrechen'))+btn('do-stop','square',tr('Runde stoppen'),'danger')+'</div>')
+    if(act==='permission')return show(prefix+tr('Freigabe')+' · '+esc(ag.ask.name),who+'<pre>'+esc(ag.ask.input)+'</pre><div class="buttons">'+btn('do-deny','x',tr('Ablehnen'),'danger')+btn('do-allow','check',tr('Einmal erlauben'),'primary')+'</div>')
     return chat(ag)
   }
   if(act.startsWith('do-'))return send(act.slice(3),b)
