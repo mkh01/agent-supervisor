@@ -1,8 +1,12 @@
 # Agent Supervisor
 
-A local dashboard for watching and steering several Claude Code sessions and their subagents.
+**Watch and steer all your Claude Code sessions and subagents in one local dashboard.** See which agent is stuck, approve tool requests and answer questions in the browser instead of searching through terminal tabs.
 
-![Agent Supervisor showing simulated demo sessions](docs/screenshot.png)
+![Demo with simulated data: a warning about a stuck agent, approving an edit, answering a question and choosing a skill](docs/demo.gif)
+
+- **Nothing to build.** Clone it and run `npm start`. No npm packages.
+- **Try it without tokens.** The simulation works even without Claude Code.
+- **Runs locally.** No extra account and no telemetry of its own. See [privacy](#privacy-and-security) for the details.
 
 Runs on Windows and Ubuntu. **macOS support is experimental**: see [platform status](#platform-status). The interface is available in English and German.
 
@@ -15,8 +19,6 @@ Runs on Windows and Ubuntu. **macOS support is experimental**: see [platform sta
 - Lets you send messages, answer questions, approve or deny tool requests and stop turns through an optional Claude Code mod.
 - Can compare up to four sessions and suggest next steps with Claude Code or the Codex CLI. You start this yourself, and it uses your own plan.
 - Has a simulation mode with demo data, so you can try it without using tokens.
-
-There are no npm dependencies and no telemetry of its own.
 
 ## Requirements
 
