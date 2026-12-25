@@ -17,9 +17,9 @@ test('Alle Oberflächentexte haben eine englische Fassung',()=>{
 })
 test('Alle Servermeldungen haben eine englische Fassung',()=>{
   const missing=[]
-  for(const file of ['server','assistant','team','claude','codex','launch','suggestions'].map(f=>f+'.mjs').concat('public/close.js','mod/hooks/register.ts')){
+  for(const file of ['server','assistant','team','claude','codex','launch','suggestions','update'].map(f=>f+'.mjs').concat('public/close.js','mod/hooks/register.ts')){
     const source=fs.readFileSync(file,'utf8')
-    for(const regex of [/\b(?:Error|error|progress)\('([^'\n]+)'\)/g,/\bstop\((?:j,|job,)?'([^'\n]+)'\)/g,/\bnote='([^'\n]+)'/g,/\berror:'([^'\n]+)'/g,/\breturn '([^'\n]* [^'\n]*\.)'/g,/\?'([^'\n]*[a-zäöü] [^'\n]*[.…])':/g])
+    for(const regex of [/\b(?:Error|error|progress)\('([^'\n]+)'\)/g,/\bstop\((?:j,|job,)?'([^'\n]+)'\)/g,/\bnote='([^'\n]+)'/g,/\berror:'([^'\n]+)'/g,/\berror:back\?'([^'\n]+)'/g,/\breturn '([^'\n]* [^'\n]*\.)'/g,/\?'([^'\n]*[a-zäöü] [^'\n]*[.…])':/g])
       for(const [,text] of source.matchAll(regex))
         if(!['offline','unpaired'].includes(text)&&translate(text,'en')===text)missing.push(file+': '+text)
   }

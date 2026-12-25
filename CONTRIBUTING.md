@@ -9,4 +9,11 @@ Bug reports, ideas and pull requests are welcome in English or German.
 5. Do not include real session logs, private paths or anything from `runtime/`.
 6. If you use code from another project, name the source and include its license.
 
+## Releases
+
+1. Raise `version` in `package.json` and add an entry to `CHANGELOG.md`. A test checks that both match.
+2. Push to `main`. After the Windows and Ubuntu tests have passed, GitHub creates the tag and the release. macOS tests run separately and do not hold it back.
+
+A push without a new version number creates no release.
+
 Contributions are published under the [MIT license](LICENSE).

@@ -4,8 +4,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {spawn,spawnSync,execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
+import {createInterface} from 'node:readline/promises'
 import {claudeCli,codexCli,projectFolders,port} from './paths.mjs'
 import {hasTerminal} from './terminal.mjs'
+import {applyUpdate,findUpdate,older,updateProblem,version} from './update.mjs'
+import i18n from './public/i18n.js'
 
 const root=fileURLToPath(new URL('.',import.meta.url))
 const url='http://127.0.0.1:'+port
@@ -14,11 +17,6 @@ const read=name=>{try{return fs.readFileSync(runtime(name),'utf8').trim()}catch{
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 const windows=process.platform==='win32'
 const tested='2.1.358'
-const older=(a,b)=>{
-  const x=a.split('.').map(Number),y=b.split('.').map(Number)
-  const i=y.findIndex((n,k)=>n!==(x[k]||0))
-  return i>=0&&(x[i]||0)<y[i]
-}
 // 'ours', 'other' or null when nothing listens.
 async function probe(){
   try{return (await (await fetch(url,{signal:AbortSignal.timeout(2500)})).text()).includes('Agent Supervisor')?'ours':'other'}
@@ -34,10 +32,49 @@ function openBrowser(){
   child.on('error',()=>{})
   child.unref()
 }
-async function start(open){
+const english=text=>i18n.translate(text,'en')
+// Die neue Version startet als eigener Prozess, damit ihr eigener Code läuft.
+const restart=()=>spawnSync(process.execPath,[path.join(root,'cli.mjs'),'start','--no-open','--no-update'],{cwd:root,stdio:['ignore','inherit','inherit'],windowsHide:true}).status??1
+async function update(next){
+  if(!next){
+    const found=await findUpdate()
+    if(!found){
+      console.log('No newer release found. You have version '+version+'.')
+      return 0
+    }
+    next=found.version
+  }
+  console.log('Updating to version '+next+' …')
+  const result=await applyUpdate(next,{stop,start:restart})
+  fs.mkdirSync(path.join(root,'runtime'),{recursive:true,mode:0o700})
+  fs.writeFileSync(runtime('update.json'),JSON.stringify({version:next,...result}))
+  if(result.error){
+    console.error(english(result.error))
+    return 1
+  }
+  console.log('Updated to version '+next+'. In sessions that are already open, enter /reload-plugins once.')
+  return 0
+}
+async function offerUpdate(){
+  const found=await findUpdate()
+  if(!found)return
+  console.log('Version '+found.version+' is available. You have '+version+'. What is new: '+found.url)
+  const problem=updateProblem()
+  if(problem)return console.log(english(problem))
+  const prompt=createInterface({input:process.stdin,output:process.stdout})
+  const answer=await prompt.question('Update now? [Y/n] ').catch(()=>'n')
+  prompt.close()
+  return /^(?:|y|yes|j|ja)$/i.test(answer.trim())?found.version:undefined
+}
+async function start(open,ask){
   if(older(process.versions.node,'22.18')){
     console.error('Node.js 22.18 or newer is required, found '+process.versions.node+'. Download: https://nodejs.org/')
     return 1
+  }
+  const next=ask&&await offerUpdate()
+  if(next&&await update(next)===0){
+    if(open)openBrowser()
+    return 0
   }
   const state=await probe()
   if(state==='other'){
@@ -88,12 +125,13 @@ async function doctor(){
     if(ok===false)failed=true
     console.log((ok?'[ok]      ':ok===false?'[missing] ':'[note]    ')+text+(ok||!hint?'':'\n          '+hint))
   }
+  line(true,'Agent Supervisor '+version)
   line(!older(process.versions.node,'22.18'),'Node.js '+process.versions.node,'Install 22.18 or newer: https://nodejs.org/')
   const claude=claudeCli(),found=fs.existsSync(claude)
-  const version=found&&run(claude,['--version'])?.match(/\d+\.\d+\.\d+/)?.[0]
-  line(!!version,'Claude Code '+(version||'')+(found?' ('+claude+')':''),found?'It was found but does not run. Try: claude --version':'Install it: https://code.claude.com/docs/en/setup or set AGENT_SUPERVISOR_CLAUDE to its full path.')
-  if(version){
-    if(older(version,tested))line(null,'This version is older than the tested version '+tested+'.','Run: claude update')
+  const installed=found&&run(claude,['--version'])?.match(/\d+\.\d+\.\d+/)?.[0]
+  line(!!installed,'Claude Code '+(installed||'')+(found?' ('+claude+')':''),found?'It was found but does not run. Try: claude --version':'Install it: https://code.claude.com/docs/en/setup or set AGENT_SUPERVISOR_CLAUDE to its full path.')
+  if(installed){
+    if(older(installed,tested))line(null,'This version is older than the tested version '+tested+'.','Run: claude update')
     let auth
     try{auth=JSON.parse(run(claude,['auth','status','--json']))}catch{}
     line(auth?.loggedIn?true:null,auth?.loggedIn?'Claude login':'Claude login could not be confirmed.','Run claude once and sign in.')
@@ -127,9 +165,9 @@ async function claude(args){
   })
 }
 const [command='start',...args]=process.argv.slice(2)
-const commands={start:()=>start(!args.includes('--no-open')),stop,doctor,claude:()=>claude(args)}
+const commands={start:()=>start(!args.includes('--no-open'),!args.includes('--no-update')&&!!process.stdin.isTTY&&!!process.stdout.isTTY),stop,update:()=>update(args[0]),doctor,claude:()=>claude(args)}
 if(Object.hasOwn(commands,command))process.exitCode=await commands[command]()
 else{
-  console.log('Usage: node cli.mjs start [--no-open] | stop | doctor | claude [arguments]')
+  console.log('Usage: node cli.mjs start [--no-open] [--no-update] | stop | update | doctor | claude [arguments]')
   process.exitCode=command==='help'||command==='--help'?0:1
 }

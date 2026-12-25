@@ -80,6 +80,12 @@ Mit dem aktualisierten Mod können neue native Auswahlfragen bei geöffneter Liv
 - **Nachrichten über Hauptagent** verwendet eine andere verbundene Claude-Session im selben Projekt und die offizielle lokale Session-Nachricht. Für einen Unteragenten geht eine Bitte um Weiterleitung an seinen Hauptagenten. Die Bestätigung gilt nur für die Übergabe an den Hauptagenten.
 - **Nur Beobachtung** bietet Verlauf und Diagnose. Für ältere Sessions in Projekten mit fest installiertem Mod bei freier Eingabe im betreffenden Terminal einmal `/reload-plugins` verwenden. Der Mod kann eine vor dem Laden gestartete Runde eventuell erst ab der nächsten Runde stoppen.
 
+## Updates
+
+Bei einer neuen Version fragt `npm start` im Terminal, und oben im Dashboard erscheint **Jetzt aktualisieren**. Ohne deine Zustimmung wird nichts installiert. Claude-Sessions laufen weiter, die Seite lädt danach neu. `npm run update` startet das Update direkt.
+
+Voraussetzung ist ein Ordner aus `git clone`. Bei eigenen Änderungen an Dateien der App bricht das Update ab und ändert nichts. Startet die neue Version nicht, wird die alte wiederhergestellt. In schon offenen Sessions danach einmal `/reload-plugins` eingeben. Die App fragt beim Start und alle 12 Stunden bei GitHub nach neuen Versionen und sendet dabei keine Daten über dich oder deine Sessions. `AGENT_SUPERVISOR_UPDATE_CHECK=off` schaltet die Abfrage ab.
+
 ## Daten und Grenzen
 
 - Der Server lauscht auf 127.0.0.1:47832. Nur auf einem vertrauenswürdigen Einzelplatzrechner betreiben. Der Browserzugriff ist lokal, ohne Benutzeranmeldung. Lokale Programme mit Zugriff auf das Benutzerkonto können die Anwendung ebenfalls bedienen. Keine Portweiterleitung einrichten. Den Ordner `runtime` mit Verbindungsschlüsseln und letztem Abo-Messwert privat halten.

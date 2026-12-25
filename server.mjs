@@ -7,7 +7,8 @@ import path from 'node:path'
 import {randomBytes,randomUUID} from 'node:crypto'
 import {cleanCommands,commandOf,commandLine,demoCommands} from './commands.mjs'
 import {discover,read,reportFor,messagesFor} from './monitor.mjs'
-import {execFile} from 'node:child_process'
+import {execFile,spawn} from 'node:child_process'
+import {findUpdate,updateProblem,version} from './update.mjs'
 import {demo} from './demo.mjs'
 import inbox from './public/inbox.js'
 import i18n from './public/i18n.js'
@@ -84,6 +85,34 @@ function attach(body,res){
   links.get(s.id)?.finish?.('terminal')
   const cli=claudeCli()
   openWindow(s.cwd,cli,...terminalArgs(s.cwd,cli,['attach',s.job],wt),s.id,res,{ok:true})
+}
+// Neue Releases: Prüfung beim Start und zweimal täglich. Installiert wird nur auf Klick.
+let release=null,updating=false
+const updateFile='runtime/update.json'
+// Der Updater schreibt sein Ergebnis erst nach dem Neustart, deshalb wird die Datei jedes Mal gelesen.
+const updateError=()=>!updating&&read(updateFile)?.error||null
+async function checkRelease(){release=await findUpdate()}
+function startUpdate(res){
+  const error=message=>reply(res,{error:message},409)
+  if(!release||updating)return error('Gerade ist kein Update möglich.')
+  if([...assistant.jobs.values()].some(j=>j.phase!=='ended')||team.view()?.active)return error('Bitte beende zuerst den aktiven Assistenten.')
+  if([...links.values()].some(l=>l.ask))return error('Bitte beantworte zuerst die offenen Fragen und Freigaben.')
+  const problem=updateProblem()
+  if(problem)return error(problem)
+  updating=true
+  fs.rmSync(updateFile,{force:true})
+  const log=fs.openSync('runtime/update.log','w',0o600)
+  const child=spawn(process.execPath,['cli.mjs','update',release.version],{detached:true,windowsHide:true,stdio:['ignore',log,log]})
+  fs.closeSync(log)
+  // Läuft dieser Server am Ende noch, kam es nicht zum Neustart.
+  const ended=()=>{
+    updating=false
+    if(!read(updateFile)?.error)fs.writeFileSync(updateFile,JSON.stringify({error:'Das Update ist fehlgeschlagen. Es wurde nichts geändert.'}))
+  }
+  child.on('error',ended)
+  child.on('exit',ended)
+  child.unref()
+  reply(res,{ok:true})
 }
 async function paused(){
   const {code,out}=await claudeRun(claudeCli(),['agents','--json','--all'])
@@ -303,7 +332,7 @@ const server=http.createServer(async(req,res)=>{
       lastView=Date.now()
       for(const id of (h['x-visible-sessions']||'').split(','))if(id)watched.set(id,lastView)
       for(const [id,ts] of watched)if(lastView-ts>5000)watched.delete(id)
-      return reply(res,{team:team.view(),sessions:sessions.map(s=>({...s,assistant:assistant.view(s.id)})),now:lastView,limits,taken,tabs:!!wt,claude:fs.existsSync(claudeCli()),projects:projectFolders(),platform:process.platform,launcher})
+      return reply(res,{version,release,updating,updateError:updateError(),team:team.view(),sessions:sessions.map(s=>({...s,assistant:assistant.view(s.id)})),now:lastView,limits,taken,tabs:!!wt,claude:fs.existsSync(claudeCli()),projects:projectFolders(),platform:process.platform,launcher})
     }
     if(req.method==='GET'&&url==='/demo')return reply(res,demo())
     if(req.method!=='POST'||!h['content-type']?.startsWith('application/json'))return reply(res,{},405)
@@ -337,6 +366,11 @@ const server=http.createServer(async(req,res)=>{
         if(body.op==='start')assistant.tick(sessions,links,{limits,taken})
         return reply(res,result)
       }catch(e){return reply(res,{error:e.message},409)}
+    }
+    if(url==='/update')return startUpdate(res)
+    if(url==='/update-seen'){
+      fs.rmSync(updateFile,{force:true})
+      return reply(res,{ok:true})
     }
     if(url==='/launch')return await launch(body,res)
     if(url==='/attach')return attach(body,res)
@@ -381,5 +415,7 @@ server.listen(port,'127.0.0.1',()=>{
   fs.writeFileSync('runtime/pid',String(process.pid))
   refresh()
   setInterval(refresh,1400)
+  checkRelease()
+  setInterval(checkRelease,12*3600000)
   console.log(origin)
 })

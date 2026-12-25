@@ -9,16 +9,18 @@ Lokales Dashboard (Windows, experimentell macOS und Linux) zum Beobachten und St
 - `background.mjs`: Sessions ohne Fenster über `claude --bg`, `respawn` und `stop`
 - `commands.mjs`: Befehle und Skills aus `$.command.list()`. Eingebaute Befehle nur aus der geprüften Liste, der Rest braucht das Terminal
 - `public/markdown.js`: farbige, maskierte Darstellung von Claudes Antworten; `public/slash.js`: Befehlsliste im Chat
+- `update.mjs`: Suche nach Releases und sicheres Update (nur Vorspulen, Rückkehr bei Fehlstart); `.github/release.mjs` veröffentlicht
 - `terminal.mjs`: neue Terminalfenster unter macOS und Linux
 - `paths.mjs`: Suche nach CLIs und Projektordnern, Umgebungsvariablen
 - `assistant.mjs` + `codex.mjs`: Codex-Assistent; `team.mjs` + `claude.mjs`: Claude-Assistent
 - `demo.mjs`: Simulation; `public/`: Oberfläche; `mod/`: Claude-Code-Mod (TypeScript)
 
 ## Befehle
-- `npm start`, `npm stop`, `npm run doctor`, `npm test`
+- `npm start`, `npm stop`, `npm run doctor`, `npm run update`, `npm test`
+- Release: `version` in `package.json` erhöhen, Eintrag in `CHANGELOG.md`, Push auf `main`. Nach grünen Tests (Windows, Ubuntu) erstellt GitHub Tag und Release selbst. Vorher auf dem Branch `cross-platform` testen.
 
 ## Konfiguration
-Optional: `AGENT_SUPERVISOR_PROJECTS`, `AGENT_SUPERVISOR_CLAUDE`, `AGENT_SUPERVISOR_CODEX`
+Optional: `AGENT_SUPERVISOR_PROJECTS`, `AGENT_SUPERVISOR_CLAUDE`, `AGENT_SUPERVISOR_CODEX`, `AGENT_SUPERVISOR_UPDATE_CHECK=off`
 
 ## Hinweise
 - Oberfläche zweisprachig: deutscher Quelltext ist der Schlüssel, `tr('…')` im Browser, Englisch in `public/i18n.js`. Der Server sendet deutsche Meldungen, der Browser übersetzt sie. `i18n.test.mjs` findet fehlende Texte.

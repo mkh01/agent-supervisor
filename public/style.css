@@ -32,7 +32,8 @@ h1{font-size:20px;letter-spacing:-.7px;display:flex;align-items:center;gap:11px;
 .dot.busy,.dot.waiting,.dot.failed{background:currentColor}
 .dot.busy{box-shadow:0 0 0 4px #63dfb914}
 #banner:not(:empty){padding:12px 15px;border-radius:10px;background:#30271e;color:var(--gold);margin-top:16px;border:1px solid #55422e;font-weight:550}
-#banner .link{color:inherit}
+#banner .link,#banner a{color:inherit}
+.updateRow{flex-wrap:wrap}
 main.wrap{height:calc(100dvh - 75px);display:flex;flex-direction:column;min-height:655px}
 #metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:22px 0}
 .metric,.panel,dialog{background:var(--panel);border:1px solid var(--border);border-radius:14px}

@@ -106,11 +106,42 @@ async function api(url,body){
   if(!res.ok)throw Error(tr(obj.error?.replace(/^Error: /,''))||tr('Verbindung fehlgeschlagen'))
   return obj
 }
+let appVersion,laterUpdate
+// Ungesendete Entwürfe überstehen das Neuladen.
+function reloadPage(){
+  try{sessionStorage.setItem('supervisor.drafts',JSON.stringify([...drafts]))}catch{}
+  location.reload()
+}
+function updateBanner(){
+  const {release:r,updating,updateError}=data
+  const row=(text,buttons)=>'<div class="row updateRow">'+I('rotate-ccw')+'<span class="grow">'+text+'</span>'+buttons+'</div>'
+  if(updating)return row(tr('Update läuft. Die Seite lädt danach neu, Claude arbeitet weiter.'),'')
+  if(updateError)return row(esc(tr(updateError)),btn('updateSeen','x',tr('Schließen'),'link'))
+  if(!r||laterUpdate===r.version)return ''
+  return row('<b>'+tr('Neue Version')+' '+esc(r.version)+'</b> · '+tr('installiert')+' '+esc(data.version)+' · <a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">'+tr('Was ist neu?')+'</a>',
+    btn('updateLater',null,tr('Später'),'link')+btn('update',null,tr('Jetzt aktualisieren'),'primary'))
+}
+async function updateAction(act){
+  if(act==='updateLater')laterUpdate=data.release?.version
+  else if(act==='updateSeen')await api('/update-seen',{})
+  else{
+    data.updating=true
+    render()
+    await api('/update',{}).catch(e=>{data.updating=false;render();throw e})
+  }
+  if(act==='updateLater')return render()
+  await refresh()
+}
 async function refresh(){
   const n=++serial
   try{
     const x=await api(sim?'/demo':'/state')
     if(n!==serial)return
+    if(!sim&&x.version){
+      // Nach einem Update braucht die Seite den neuen Code.
+      if(appVersion&&appVersion!==x.version)return reloadPage()
+      appVersion=x.version
+    }
     data=localize(x)
     if(x.projects)projects=x.projects
     if(starting&&!sim&&x.sessions.some(s=>s.id===starting)){
@@ -230,7 +261,7 @@ function render(){
   teamStatus()
   put('#settings',I('settings-2',18))
   put('#simulate',I(sim?'radio':'flask-conical')+(sim?tr('Live-Ansicht'):'Simulation'))
-  put('#banner',sim?'<div class="row">'+I('flask-conical')+' '+tr('Simulation · Alle Daten und Eingriffe sind simuliert.')+'<span class="grow"></span>'+btn('reset','rotate-ccw',tr('Zurücksetzen'),'link')+'</div>':'')
+  put('#banner',sim?'<div class="row">'+I('flask-conical')+' '+tr('Simulation · Alle Daten und Eingriffe sind simuliert.')+'<span class="grow"></span>'+btn('reset','rotate-ccw',tr('Zurücksetzen'),'link')+'</div>':updateBanner())
   put('#metrics',summary())
   put('#sh',tr('Projekte')+' <span class="count">'+new Set(sessions.map(s=>s.cwd.toLowerCase())).size+'</span><div class="grow"></div>'+square('search','search',tr('Suche')))
   put('#hiddenBar',view().hidden.length?btn('hidden','hide',tr('Ausgeblendet')+' · '+view().hidden.length,'wide'):'')
@@ -395,6 +426,7 @@ async function handle(b){
   if(act==='composeAnswers')return composeAnswers()
   if(['inbox','inboxFilter','readAll','readOne','replyChat','backInbox'].includes(act))return inboxAction(b)
   if(['stopOnly','hide','folderMenu','fold','rename','saveName','confirmExit','exit','projectStart','new','launch','paused','resume','attach','custom','quickChat','mainChat','expand','option','answer','terminal'].includes(act))return workspaceAction(b)
+  if(['update','updateLater','updateSeen'].includes(act))return updateAction(act)
   if(act==='slash')return toggleSlash()
   if(act==='slashPick')return pickSlash(+b.dataset.i)
   if(act==='hidden')return restoreDialog()
@@ -440,11 +472,8 @@ async function handle(b){
   }
   if(act==='lang'){
     // The reload keeps unsent chat drafts.
-    try{
-      localStorage.setItem(langKey,lang==='en'?'de':'en')
-      sessionStorage.setItem('supervisor.drafts',JSON.stringify([...drafts]))
-    }catch{}
-    return location.reload()
+    try{localStorage.setItem(langKey,lang==='en'?'de':'en')}catch{}
+    return reloadPage()
   }
   if(act==='copy'){await navigator.clipboard.writeText($('#cmd').textContent);b.innerHTML=I('check');return}
   if(act==='search'){$('#search').hidden=!$('#search').hidden;filter=$('#search input').value='';$('#search input').focus()}

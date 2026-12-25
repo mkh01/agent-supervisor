@@ -9,11 +9,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
         node: [22, 24]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
-    steps:
+    steps: &test
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -21,15 +21,25 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  # Separate, because GitHub often has no free Mac. A release does not wait for it.
+  test-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps: *test
   # Finds a real Claude Code installation. No login, so no session is started.
   setup-check:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
-    steps:
+    steps: &setup
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -40,3 +50,26 @@ jobs:
       - run: npm run doctor
       - run: node cli.mjs start --no-open
       - run: node cli.mjs stop
+  setup-check-macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps: *setup
+  # A new version number on main becomes a release once the tests have passed.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'mkh01/agent-supervisor'
+    needs: [test, setup-check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node .github/release.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}

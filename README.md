@@ -38,11 +38,23 @@ There is nothing to install or build. The dashboard opens at <http://127.0.0.1:4
 | --- | --- |
 | `npm start` | Starts the dashboard and opens the browser |
 | `npm run doctor` | Checks Node.js, Claude Code, login, project folder and port, and tells you how to fix problems |
+| `npm run update` | Installs the latest release |
 | `npm stop` | Stops the dashboard. Your Claude sessions keep running |
 
 On Windows you can also double-click `start.cmd` and `stop.cmd`.
 
 To connect a session, start it from the dashboard with **Start Claude**, or run `claude-supervised.cmd` (Windows) or `claude-supervised.sh` (macOS, Linux) from your project folder. Sessions started another way are shown for observation only.
+
+### Updates
+
+When a new [release](https://github.com/mkh01/agent-supervisor/releases) is available, `npm start` and the dashboard offer it. Nothing is installed without your click or answer. Claude sessions keep running.
+
+- The update needs a folder installed with `git clone`. For a ZIP download, get the new version from the release page.
+- If you changed files of the app, the update stops and changes nothing.
+- If the new version does not start, the old one is restored.
+- Enter `/reload-plugins` once in sessions that were already open.
+
+Versions up to 0.5.0 do not have this feature yet. Run `git pull` once, then `npm stop` and `npm start`.
 
 ### Sessions without terminal windows
 
@@ -66,6 +78,7 @@ The other settings are optional environment variables. Restart the dashboard aft
 | `AGENT_SUPERVISOR_PROJECTS` | Folder that contains your projects | The folder next to this app |
 | `AGENT_SUPERVISOR_CLAUDE` | Full path to the `claude` program | Usual install folders, then `PATH` |
 | `AGENT_SUPERVISOR_CODEX` | Full path to the `codex` program | Usual install folders, then `PATH` |
+| `AGENT_SUPERVISOR_UPDATE_CHECK` | Set to `off` to never ask GitHub for new releases | On |
 
 ## Platform status
 
@@ -81,7 +94,7 @@ The automated tests are set up to run on all three systems. They use stand-ins f
 
 - The server listens on `127.0.0.1` only and has no login. Use it on a computer you trust, and do not forward the port.
 - Other programs running under your user account can control it.
-- Monitoring is local. The assistants send session excerpts to Anthropic or OpenAI once you start them.
+- Monitoring is local. To find new releases, the app asks GitHub at startup and every 12 hours. It sends no data about you or your sessions. The assistants send session excerpts to Anthropic or OpenAI once you start them.
 - Keep the `runtime` folder private. It contains the pairing keys. A copy for the mod is stored in `%LOCALAPPDATA%\AgentSupervisor` or `~/.agent-supervisor`.
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.

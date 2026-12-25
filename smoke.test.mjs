@@ -23,7 +23,7 @@ test('Neuer Nutzer: Start, Diagnose, Session und Stopp',{timeout:60000},async t=
   const app=path.join(dir('app'),'agent-supervisor')
   fs.cpSync('.',app,{recursive:true,filter:f=>!['.git','runtime','node_modules'].includes(path.basename(f))})
   const port=await freePort(),url='http://127.0.0.1:'+port
-  const env={...process.env,HOME:home,USERPROFILE:home,APPDATA:path.join(home,'roaming'),AGENT_SUPERVISOR_TEST_PORT:String(port),AGENT_SUPERVISOR_PROJECTS:projects}
+  const env={...process.env,HOME:home,USERPROFILE:home,APPDATA:path.join(home,'roaming'),AGENT_SUPERVISOR_TEST_PORT:String(port),AGENT_SUPERVISOR_PROJECTS:projects,AGENT_SUPERVISOR_UPDATE_CHECK:'off'}
   for(const k of ['LOCALAPPDATA','CLAUDE_CONFIG_DIR','SUPERVISOR_KEY','SUPERVISOR_PROOF','AGENT_SUPERVISOR_CODEX'])delete env[k]
   if(windows)env.LOCALAPPDATA=path.join(home,'local')
   env.AGENT_SUPERVISOR_CLAUDE=path.join(base,'missing')
