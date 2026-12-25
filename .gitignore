@@ -1,0 +1,13 @@
+runtime/
+node_modules/
+mod/tsconfig.json
+mod/.claude-plugin/types/
+.claude/settings.local.json
+CLAUDE.local.md
+.env
+.env.*
+*.log
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

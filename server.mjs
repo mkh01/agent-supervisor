@@ -1,0 +1,293 @@
+import http from 'node:http'
+import {Assistant} from './assistant.mjs'
+import {Team} from './team.mjs'
+import {privateRuns} from './claude.mjs'
+import fs from 'node:fs'
+import path from 'node:path'
+import {randomBytes,randomUUID} from 'node:crypto'
+import {discover,read,reportFor,messagesFor} from './monitor.mjs'
+import {execFile} from 'node:child_process'
+import {demo} from './demo.mjs'
+import inbox from './public/inbox.js'
+import {checkSpawn} from './suggestions.mjs'
+import {claudeCli,projectFolders,hasMod} from './paths.mjs'
+import {launchArgs,canExit,interviewAnswers,interviewMode,interviewPrompt} from './launch.mjs'
+import {fileURLToPath} from 'node:url'
+
+process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const host='127.0.0.1:47832',origin='http://'+host
+function pairing(name){
+  try{
+    const saved=fs.readFileSync('runtime/'+name,'utf8')
+    if(/^[a-f0-9]{64}$/.test(saved))return saved
+  }catch{}
+  return randomBytes(32).toString('hex')
+}
+const key=pairing('key'),proof=pairing('proof')
+const links=new Map()
+const assistant=new Assistant()
+const team=new Team(assistant)
+const sent=new Map()
+const spawned=new Set()
+const watched=new Map()
+const interviewTabs=new Map()
+const wtPath=path.join(process.env.LOCALAPPDATA||'','Microsoft/WindowsApps/wt.exe')
+// Windows App Execution Aliases are reparse points. existsSync follows them and can report false.
+const wt=fs.lstatSync(wtPath,{throwIfNoEntry:false})?wtPath:null
+const launches=new Map()
+const cli=claudeCli()
+let lastLaunch=0
+function launch(body,res){
+  if(!projectFolders().includes(body.cwd)||!fs.existsSync(cli)||Date.now()-lastLaunch<1600)return reply(res,{error:'Start nicht verfügbar. Bitte Projekt prüfen oder kurz warten.'},409)
+  lastLaunch=Date.now()
+  const sid=randomUUID()
+  const [file,args]=launchArgs(body,sid,cli,wt,hasMod(body.cwd))
+  launches.set(sid,{model:body.model||'',interview:body.interview===true})
+  const finish=err=>err?reply(res,{error:'Start fehlgeschlagen. Prüfe Windows Terminal oder wähle ein einzelnes Fenster.'},500):reply(res,{id:sid})
+  if(file===wt){
+    const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe')
+    return execFile(shell,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; $items=ConvertFrom-Json $env:AS_WT_ARGS; & $env:AS_WT @items; exit $LASTEXITCODE"],{
+      env:{...process.env,AS_WT:file,AS_WT_ARGS:JSON.stringify(args)},windowsHide:true,timeout:12000
+    },finish)
+  }
+  const ps=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe')
+  execFile(ps,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; Start-Process -FilePath $env:AS_CLI -WorkingDirectory $env:AS_PROJECT -ArgumentList $env:AS_ARGS"],{
+    env:{...process.env,AS_CLI:cli,AS_PROJECT:body.cwd,AS_ARGS:args.map(a=>'"'+a+'"').join(' ')},windowsHide:true,timeout:10000
+  },finish)
+}
+let sessions=[],lastView=0
+let {limits=[],taken=0}=read('runtime/limits.json')||{}
+function refresh(){
+  sessions=discover(links).filter(s=>!privateRuns.has(s.id))
+  const now=Date.now()
+  for(const s of sessions){
+    s.ideas=s.ideas.filter(i=>!spawned.has(s.agents[0].turn+'/'+i.id))
+    s.configured=hasMod(s.cwd)
+    s.launch=launches.get(s.id)
+    s.controls=s.online&&links.get(s.id)?.controls
+    s.cancelAsk=!!(s.online&&links.get(s.id)?.cancelAsk)
+    s.canExit=canExit(s,links.get(s.id))
+    s.spawnSupport=!!(s.online&&links.get(s.id)?.spawnCapable)
+    if(!s.online){
+      const via=sessions.find(x=>x.online&&x.cwd===s.cwd&&links.get(x.id)?.peerSend)
+      if(via)s.via=via.id
+    }
+  }
+  assistant.tick(sessions,links,{limits,taken},now)
+  team.tick(sessions,links,{limits,taken},now)
+  for(const k of sent.keys())if(!sessions.some(s=>k.startsWith(s.id+'/')))sent.delete(k)
+  for(const [id,l] of links){
+    if(l.command?.kind==='exit'&&l.command.sent&&!sessions.some(s=>s.id===id))l.resolve()
+    if(now-l.time>60000&&!l.ask)links.delete(id)
+  }
+}
+function reply(res,data,status=200){
+  res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
+  res.end(JSON.stringify(data))
+}
+function bridge(body,res){
+  const {session,agents,turns,ask,results}=body
+  if(!/^[a-f0-9-]{36}$/i.test(session))return reply(res,{},400)
+  const link=links.get(session)||{}
+  links.set(session,link)
+  if(ask){
+    const inBackground=ask.interview&&[...interviewTabs.values()].some(t=>Date.now()-t.at<75000&&t.ids.has(session))
+    if((!inBackground&&Date.now()-(watched.get(session)||0)>4500)||link.ask||ask.input.length>16000)return reply(res,{proof})
+    ask.expires=Date.now()+(ask.interview?180000:35000)
+    link.ask=ask
+    const finish=answer=>{
+      if(link.ask!==ask)return
+      clearTimeout(timer)
+      link.ask=null
+      link.finish=null
+      reply(res,{proof,answer})
+    }
+    link.finish=finish
+    const timer=setTimeout(()=>finish('terminal'),ask.expires-Date.now())
+    res.on('close',()=>finish('terminal'))
+    return
+  }
+  if(!Array.isArray(agents))return reply(res,{},400)
+  Object.assign(link,{time:Date.now(),agents,turns,peerSend:body.peerSend===true,spawnCapable:body.spawnCapable===true,controls:body.controls,cancelAsk:body.cancelAsk===true})
+  if(body.limits?.length){
+    const values=body.limits.filter(x=>['five_hour','seven_day'].includes(x.kind)&&Number.isFinite(x.percentUsed)).map(({kind,percentUsed,resetsAt})=>({kind,percentUsed,resetsAt}))
+    if(values.length && (!taken||body.measured>taken)){
+      limits=values
+      taken=Date.now()
+      fs.writeFileSync('runtime/limits.json',JSON.stringify({limits,taken}))
+    }
+  }
+  for(const result of results||[])if(link.command?.id===result.id&&(link.command.kind!=='exit'||result.error))link.resolve(result.error,result.spawned)
+  const c=link.command
+  if(c&&!c.sent&&Date.now()-c.created<4500){
+    if(c.owner){
+      refresh()
+      const engine=team.engine(session,c.owner)||assistant
+      const current=sessions.find(x=>x.id===session),job=engine.jobs.get(session)
+      if(link.command!==c||job?.id!==c.owner||!engine.canSend(current,link,job,{limits,taken},Date.now())){
+        if(link.command===c)link.resolve('Stand geändert.')
+        return reply(res,{proof})
+      }
+    }
+    c.sent=true
+    return reply(res,{proof,command:c})
+  }
+  reply(res,{proof})
+}
+function control(body,res){
+  const {session,agent,kind,text,turn}=body
+  const error=message=>reply(res,{error:message},409)
+  const s=sessions.find(x=>x.id===session)
+  const a=s?.agents.find(x=>x.id===agent)
+  const relay=kind==='message'&&!!body.via
+  if(relay&&(s?.online||s?.via!==body.via))return error('Verbindung geändert. Bitte Empfänger neu auswählen.')
+  const link=links.get(relay?body.via:session)
+  if(!a||!link||Date.now()-link.time>5500)return error('Mod nicht verbunden.')
+  if(team.owns(session))team.stop('Manuelle Steuerung übernommen.')
+  const job=assistant.jobs.get(session)
+  if(job&&job.phase!=='ended'&&job.mode!=='review')assistant.stop(job,'Manuelle Steuerung übernommen.')
+  if(body.closing&&(s.pid!==body.pid||!s.online||link.controls!==4||!['stop','exit','cancelAsk'].includes(kind)))return error('Verbindung geändert. Bitte Session erneut prüfen.')
+  if(kind==='cancelAsk'){
+    const ask=link.ask
+    if(!body.closing||!link.cancelAsk||!ask||ask.id!==body.ask||ask.agent!==agent||link.command)return error('Anfrage hat sich geändert. Bitte erneut prüfen.')
+    link.finish(ask.interview?'cancel':'deny')
+    return reply(res,{ok:true})
+  }
+  if(kind==='answer'||kind==='terminal'){
+    const ask=link.ask
+    if(!ask?.interview||ask.id!==body.ask||ask.agent!==agent)return error('Diese Frage ist nicht mehr offen. Bitte im Terminal prüfen.')
+    if(kind==='answer'&&!interviewAnswers(ask,body.answers))return error('Bitte jede Frage beantworten.')
+    link.finish(kind==='answer'?body.answers:'terminal')
+    return reply(res,{ok:true})
+  }
+  if(['allow','deny'].includes(kind)){
+    if(link.ask?.interview)return error('Die Frage braucht eine Antwort.')
+    if(!link.ask||link.ask.id!==body.ask||agent!==link.ask.agent)return error('Freigabe abgelaufen. Im Terminal prüfen.')
+    link.finish(kind)
+    return reply(res,{ok:true})
+  }
+  if(link.command)return error('Eine Aktion steht noch aus.')
+  if(kind==='message'&&a.state==='done'&&body.resume!==true)return error('Agent inzwischen fertig. Bitte vor einer neuen Runde den Bericht prüfen.')
+  if(kind==='spawn'){
+    const reason=checkSpawn(s,link,body,spawned)
+    if(reason)return error(reason)
+  }else if(kind==='exit'){
+    if(agent!=='main'||!canExit(s,link))return error('Schließen nur bei inaktiver Session mit aktuellem Mod möglich.')
+  }else if(kind==='stop'){
+    if(!turn||turn!==link.turns?.[agent]||body.closing&&link.ask?.id!==body.ask)return error('Runde oder Rückfrage hat sich geändert. Bitte erneut prüfen.')
+  }else if(kind!=='message'||typeof text!=='string'||!text.trim()||text.length>2500)return error('Ungültige Nachricht.')
+  const message=relay&&agent!=='main'?'Bitte leite diese Nachricht an den Unteragenten '+agent+' weiter und bestätige, ob die Zustellung geklappt hat. Keinen Ersatzagenten starten. Nachricht:\n'+text:text
+  const created=Date.now()
+  link.command={session,agent,kind:relay?'peer':kind,text:message,turn,id:randomUUID(),created,resume:body.resume===true}
+  if(kind==='message'&&body.interview===true&&agent==='main'&&!s.launch?.interview)link.command.text+='\n\n'+interviewPrompt
+  if(kind==='spawn'){
+    const task=body.manual===true?'manual/'+body.nonce:turn+'/'+body.idea
+    spawned.add(task)
+    Object.assign(link.command,{manual:body.manual===true,description:body.manual===true?body.description:s.ideas.find(i=>i.id===body.idea).title,task,mode:body.mode})
+  }
+  const timer=setTimeout(()=>link.resolve('Keine Bestätigung. Bitte in Claude prüfen.',null,true),kind==='spawn'?30000:8500)
+  link.resolve=(msg,started,timeout=false)=>{
+    clearTimeout(timer)
+    if(kind==='spawn'&&msg&&(!timeout||!link.command.sent))spawned.delete(link.command.task)
+    link.command=null
+    if(msg)error(msg)
+    else if(kind==='spawn'&&!started)error('Claude hat den Start nicht bestätigt.')
+    else {
+      if(kind==='message'){
+        const k=session+'/'+agent
+        const history=sent.get(k)||[]
+        history.push({ts:created,text,mine:true,relay:relay&&agent!=='main'})
+        sent.set(k,history.slice(-15))
+      }
+      reply(res,{ok:true,started})
+    }
+  }
+}
+const assets={'/':['index.html','text/html'],'/style.css':['style.css','text/css'],'/app.js':['app.js','text/javascript'],'/team.js':['team.js','text/javascript'],'/team.css':['team.css','text/css'],'/assistant.js':['assistant.js','text/javascript'],'/order.js':['order.js','text/javascript'],'/inbox.js':['inbox.js','text/javascript'],'/workspace.js':['workspace.js','text/javascript'],'/close.js':['close.js','text/javascript'],'/logo.svg':['logo.svg','image/svg+xml']}
+const server=http.createServer(async(req,res)=>{
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('X-Content-Type-Options','nosniff')
+  const url=req.url,h=req.headers
+  if(h.host!==host||h.origin&&h.origin!==origin)return reply(res,{},403)
+  try{
+    if(req.method==='GET'&&Object.hasOwn(assets,url)){
+      const [file,type]=assets[url]
+      const data=fs.readFileSync('public/'+file)
+      res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
+      return res.end(data)
+    }
+    if(url==='/bridge'?h['x-supervisor-key']!==key:h['x-supervisor']!=='1'||(h['sec-fetch-site']&&h['sec-fetch-site']!=='same-origin'))return reply(res,{},403)
+    if(req.method==='GET'&&url==='/state'){
+      lastView=Date.now()
+      for(const id of (h['x-visible-sessions']||'').split(','))if(id)watched.set(id,lastView)
+      for(const [id,ts] of watched)if(lastView-ts>5000)watched.delete(id)
+      return reply(res,{team:team.view(),sessions:sessions.map(s=>({...s,assistant:assistant.view(s.id)})),now:lastView,limits,taken,tabs:!!wt,projects:fs.existsSync(cli)?projectFolders():[],launcher:process.cwd()+'\\claude-supervised.cmd'})
+    }
+    if(req.method==='GET'&&url==='/demo')return reply(res,demo())
+    if(req.method!=='POST'||!h['content-type']?.startsWith('application/json'))return reply(res,{},405)
+    let size=0,parts=[]
+    for await(const part of req){size+=part.length;if(size>512000)return reply(res,{},413);parts.push(part)}
+    const body=JSON.parse(Buffer.concat(parts))
+    if(url==='/bridge')return bridge(body,res)
+    if(h.origin!==origin)return reply(res,{},403)
+    if(url==='/presence'){
+      const now=Date.now()
+      for(const [tab,t] of interviewTabs)if(now-t.at>=75000)interviewTabs.delete(tab)
+      if(!/^[a-f0-9-]{36}$/.test(body.tab)||!Array.isArray(body.ids))return reply(res,{},400)
+      if(body.ids.length)interviewTabs.set(body.tab,{at:now,ids:new Set(body.ids.slice(0,200))})
+      else interviewTabs.delete(body.tab)
+      return reply(res,{ok:true})
+    }
+    if(url==='/team'){
+      try{return reply(res,await team.request(body,sessions,{limits,taken}))}
+      catch(e){return reply(res,{error:e.message},409)}
+    }
+    if(url==='/assistant'){
+      const s=sessions.find(x=>x.id===body.session)
+      if(!s)return reply(res,{error:'Session beendet.'},404)
+      try{
+        if(body.op==='start'&&body.mode==='auto'&&team.overlaps(s))throw Error('Im Projekt läuft bereits die Claude-Begleitung.')
+        const result=assistant.request(s,body,{limits,taken})
+        if(body.op==='start')assistant.tick(sessions,links,{limits,taken})
+        return reply(res,result)
+      }catch(e){return reply(res,{error:e.message},409)}
+    }
+    if(url==='/launch')return launch(body,res)
+    if(url==='/inbox'){
+      const s=sessions.find(x=>x.id===body.session)
+      if(!s)return reply(res,{error:'Session beendet.'},404)
+      const rows=inbox.collectReplies(s,body.after,a=>messagesFor(s.id,a.id),a=>reportFor(s.id,a.id))
+      return reply(res,{rows})
+    }
+    if(url==='/messages'){
+      const {session,agent}=body
+      if(!sessions.some(s=>s.id===session&&s.agents.some(a=>a.id===agent)))return reply(res,{error:'Session beendet.'},404)
+      const actual=messagesFor(session,agent).map(m=>m.mine?{...m,text:m.text.replace('\n\n'+interviewPrompt,'').replace('\n\n'+interviewMode,'')}:m)
+      const messages=[...actual,...(sent.get(session+'/'+agent)||[]).filter(m=>!actual.some(a=>a.mine&&a.text===m.text&&Math.abs(a.ts-m.ts)<120000))]
+      const report=reportFor(session,agent)
+      if(report)messages.push({ts:sessions.find(s=>s.id===session).agents.find(a=>a.id===agent).last,text:report,report:true})
+      return reply(res,{messages:messages.sort((a,b)=>a.ts-b.ts)})
+    }
+    if(url==='/report'){
+      const text=reportFor(body.session,body.agent)
+      return text?reply(res,{text}):reply(res,{error:'Bericht nicht mehr verfügbar.'},404)
+    }
+    if(url==='/demo')return reply(res,demo(body))
+    if(url==='/act')return control(body,res)
+    reply(res,{},404)
+  }catch{if(!res.headersSent)reply(res,{},400)}
+})
+server.listen(47832,'127.0.0.1',()=>{
+  fs.mkdirSync('runtime',{recursive:true})
+  for(const [name,value] of Object.entries({key,proof}))fs.writeFileSync('runtime/'+name,value,{mode:0o600})
+  if(process.env.LOCALAPPDATA){
+    const dir=path.join(process.env.LOCALAPPDATA,'AgentSupervisor')
+    fs.mkdirSync(dir,{recursive:true})
+    for(const [name,value] of Object.entries({key,proof}))fs.writeFileSync(path.join(dir,name),value,{mode:0o600})
+  }
+  fs.writeFileSync('runtime/pid',String(process.pid))
+  refresh()
+  setInterval(refresh,1400)
+  console.log(origin)
+})

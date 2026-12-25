@@ -1,0 +1,7 @@
+{
+  "name": "supervisor-local",
+  "owner": {"name": "Mahmoud Khawatmi"},
+  "plugins": [
+    {"name":"local-supervisor","source":"./","description":"Lokale Nachrichten, Freigaben und Rundensteuerung für Claude Code."}
+  ]
+}

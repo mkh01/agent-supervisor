@@ -1,0 +1,6 @@
+{
+  "name": "local-supervisor",
+  "version": "0.4.1",
+  "author": {"name":"Mahmoud Khawatmi"},
+  "description": "Lokale Steuerung über Agent Supervisor für diese Sitzung."
+}

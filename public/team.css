@@ -1,0 +1,43 @@
+#teamOpen[hidden],#teamDesk [hidden]{display:none}
+#teamOpen{color:#ffbd9d;background:#30231f;border-color:#614233}
+#teamOpen:hover{background:#412f29}
+dialog:has(#teamDesk){width:min(1080px,96vw);max-height:93dvh;overflow:hidden}
+dialog:has(#teamDesk)>.body{padding:0}
+#teamDesk{display:grid;grid-template-columns:284px minmax(0,1fr);height:min(740px,calc(93dvh - 64px));text-align:left}
+#teamDesk aside{background:#12161f;border-right:1px solid var(--border);overflow:auto;padding:20px}
+#teamDesk aside>label{display:flex;align-items:center;gap:7px;margin:14px 0 6px;font-size:13px}
+#teamDesk input[type=checkbox]{width:15px;height:15px;flex-shrink:0;accent-color:var(--mint);margin:2px 0}
+#teamChoice{margin-top:12px}
+#teamDesk small{color:#a7b2c7;font-weight:400;line-height:1.55}
+.teamSession{display:flex;gap:11px;padding:12px 10px;align-items:flex-start;border-radius:10px;border:1px solid var(--border);margin-bottom:7px;font-size:13px;cursor:pointer;overflow-wrap:anywhere}
+.teamSession small{display:block;margin-top:3px}
+.teamSession.picked{background:#192d2c;border-color:#336355}
+#teamBudget{border-top:1px solid var(--border);padding-top:7px;margin:17px 0}
+#teamDesk section{min-height:0;display:flex;flex-direction:column;padding:17px 21px;gap:11px;overflow:auto}
+#teamThread{overflow:auto;flex:1 1 50%;min-height:100px;padding-right:6px;overflow-wrap:anywhere}
+.teamLocal{border-radius:11px;background:var(--raised);font-size:13px;padding:13px 15px}
+.teamLocal small:not(:first-of-type){display:block;margin-top:4px}
+.teamIntro{text-align:center;max-width:400px;margin:clamp(20px,8vh,95px) auto 12px}
+.teamIntro h3{font-size:18px}
+.teamMine{margin:18px 0 14px auto;background:#243244;width:fit-content;max-width:90%;padding:11px 15px;border-radius:14px 14px 2px 14px;white-space:pre-wrap}
+.teamAnswer{white-space:pre-wrap;line-height:1.65;margin:8px 0 12px}
+.teamAction{border-left:3px solid #ecad88;border-radius:5px 11px 11px 5px;background:#1f242f;margin:9px 0;padding:14px 16px}
+.teamAction p{margin:6px 0 10px}
+.teamTools{flex-wrap:wrap}
+.teamTools button{font-size:13px;padding:8px}
+.teamCompose{display:flex;gap:9px;align-items:flex-end}
+.teamCompose textarea{min-height:80px;max-height:24vh;line-height:1.5}
+#teamError:empty,#teamActive:empty{display:none}
+#teamError{color:var(--gold);font-size:13px}
+#teamActive{overflow:auto;max-height:31vh;flex:none;font-size:13px;overflow-wrap:anywhere}
+#teamActive details{background:#222439;padding:10px 13px;border-radius:10px}
+#teamActive summary{cursor:pointer;color:#c7bcff}
+#teamActive details>div{padding-block:8px}
+#teamSetup{overflow:auto;flex:auto;min-height:200px}
+#teamSetup label{display:block;font-size:13px;margin:8px 0}
+#teamSetup .authorize{display:flex;gap:8px;color:#ffd9ac;padding:10px;background:#31271f;border-radius:8px}
+#teamSetup textarea{min-height:58px;margin-top:4px}
+#teamSetup .advisorGrid{margin:0}
+#teamDesk section:has(#teamSetup:not([hidden])) :is(#teamThread,.teamCompose,section>small){display:none}
+@media(max-width:800px){#teamDesk{grid-template-columns:225px minmax(0,1fr)}#teamDesk aside,#teamDesk section{padding:12px}#teamOpen{padding:7px}header .brand{display:none}}
+@media(max-width:660px){#teamDesk{display:flex;flex-direction:column;overflow:auto}#teamDesk aside{flex:none;max-height:28vh;border-bottom:1px solid var(--border)}#teamDesk section{flex:auto;min-height:385px}.teamCompose{flex-wrap:wrap}.teamCompose textarea{flex:1;min-width:145px}#teamOpen svg,header h1 img{display:none}.bar{flex-wrap:wrap;height:auto;min-height:62px;padding-block:8px}#teamOpen{font-size:12px}}

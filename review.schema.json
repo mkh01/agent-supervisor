@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "decision",
+    "reason",
+    "draft"
+  ],
+  "properties": {
+    "decision": {
+      "type": "string",
+      "enum": [
+        "correct",
+        "next",
+        "ask",
+        "done"
+      ]
+    },
+    "reason": {
+      "type": "string"
+    },
+    "draft": {
+      "type": "string"
+    }
+  }
+}

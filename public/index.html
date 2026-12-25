@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Supervisor · Claude Code</title>
+<link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css">
+<script defer src="/close.js"></script>
+<script defer src="/workspace.js"></script>
+<script defer src="/order.js"></script>
+<script defer src="/inbox.js"></script>
+<script defer src="/assistant.js"></script>
+<link rel="stylesheet" href="/team.css">
+<script defer src="/team.js"></script>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<h1><img src="/logo.svg" width="32" height="32">Agent Supervisor</h1>
+<span class="brand">Claude Code</span>
+<div class="grow"></div>
+<span id="live"></span>
+<button id="teamOpen" data-act="teamOpen" hidden>Claude-Assistent</button>
+<button id="simulate" data-act="sim"></button><button data-act="help" class="square" title="Verbindung und Erkennung" aria-label="Verbindung und Erkennung" id="settings"></button>
+</div></header>
+<main class="wrap">
+<div id="banner"></div>
+<section id="metrics"></section>
+<div class="workspace">
+<aside class="panel left"><div class="heading" id="sh"></div><div id="search" hidden><input type="search" placeholder="Sessions durchsuchen" aria-label="Sessions durchsuchen"></div><div id="sessions"></div><div id="hiddenBar"></div><div id="connect"></div></aside>
+<section class="panel middle"><div class="heading" id="mh"></div><div id="map"></div><div id="caption"></div></section>
+<aside class="panel right"><div class="heading" id="rh"></div><div id="right"></div></aside>
+</div>
+</main>
+<dialog id="modal"></dialog><div role="status" id="toast" hidden></div>
+</body></html>

@@ -1,0 +1,19 @@
+{
+  "name": "agent-supervisor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Windows dashboard for watching and steering Claude Code sessions and subagents",
+  "author": "Mahmoud Khawatmi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mkh01/agent-supervisor.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs assistant.test.mjs team.test.mjs paths.test.mjs"
+  }
+}
