@@ -1,6 +1,6 @@
 // Macht aus Claudes Text gegliedertes, farbiges HTML. Alles wird zuerst maskiert, Links nur mit http(s).
 const mdEsc=v=>String(v??'').replace(/[<>"'&]/g,c=>'&#'+c.charCodeAt(0)+';')
-const mdInline=/(`+)([^`]|[^`][^\n]*?[^`])\1(?!`)|\[([^\]\n]+)\]\(([^)\s]+)\)|\*\*([^\n]+?)\*\*(?!\*)|~~([^\n]+?)~~|(?<![\p{L}\p{N}*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\p{L}\p{N}*])|(https?:\/\/[^\s<>"'`)\]]*[^\s<>"'`)\].,;:!?])/gu
+const mdInline=/(`+)([^`]|[^`][^\n]*?[^`])\1(?!`)|\[([^[\]\n]{1,300})\]\(([^()\s]{1,2000}(?:\([^()\s]{0,200}\)[^()\s]{0,500})?)\)|\*\*([^\n]+?)\*\*(?!\*)|~~([^\n]+?)~~|(?<![\p{L}\p{N}*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\p{L}\p{N}*])|(https?:\/\/[^\s<>"'`)\]]*[^\s<>"'`)\].,;:!?])/gu
 function inlineMarkdown(text){
   let out='',at=0
   for(const m of text.matchAll(mdInline)){

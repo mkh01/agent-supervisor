@@ -16,6 +16,7 @@ test('Antworten werden gegliedert und eingefärbt',()=>{
   assert.match(html('```js\nconst a = 1 // x\n```'),/class="key">const<.*class="num">1<.*class="com">\/\/ x</)
   assert.match(html('```\noffen'),/<pre><code>offen<\/code><\/pre>/)
   assert.match(html('A) Ja\nB) Nein'),/optionKey">A<\/b> Ja<br>/)
+  assert.match(html('[Seite](https://a.de/x_(y))'),/href="https:\/\/a\.de\/x_\(y\)"[^>]*>Seite<\/a><\/p>/)
   assert.match(html('2 * 3 * 4 und my_file_name'),/2 \* 3 \* 4 und my_file_name/)
 })
 test('Farbige Hinweise nur bei klaren Signalen',()=>{
@@ -32,7 +33,7 @@ test('Fremder Text kann kein HTML und keine gefährlichen Links einschleusen',()
 })
 test('Lange und ungewöhnliche Texte bleiben schnell',()=>{
   const start=Date.now()
-  for(const text of ['`'.repeat(48000),'*a '.repeat(16000),'**'.repeat(24000),'['.repeat(48000),'| '.repeat(24000),'- '.repeat(24000),'"'.repeat(48000),'```js\n'+'"a'.repeat(24000)])html(text)
+  for(const text of ['`'.repeat(48000),'*a '.repeat(16000),'**'.repeat(24000),'['.repeat(48000),'[a]('.repeat(12000),'https://'.repeat(6000),'| '.repeat(24000),'- '.repeat(24000),'"'.repeat(48000),'```js\n'+'"a'.repeat(24000)])html(text)
   assert.ok(Date.now()-start<4000,String(Date.now()-start))
 })
 test('Befehle werden geprüft, erkannt und eingebaute Terminalbefehle markiert',()=>{
