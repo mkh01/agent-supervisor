@@ -20,7 +20,7 @@ dialog:has(#teamDesk)>.body{padding:0}
 .teamIntro{text-align:center;max-width:400px;margin:clamp(20px,8vh,95px) auto 12px}
 .teamIntro h3{font-size:18px}
 .teamMine{margin:18px 0 14px auto;background:#243244;width:fit-content;max-width:90%;padding:11px 15px;border-radius:14px 14px 2px 14px;white-space:pre-wrap}
-.teamAnswer{white-space:pre-wrap;line-height:1.65;margin:8px 0 12px}
+.teamAnswer{overflow-wrap:anywhere;line-height:1.65;margin:8px 0 12px}
 .teamAction{border-left:3px solid #ecad88;border-radius:5px 11px 11px 5px;background:#1f242f;margin:9px 0;padding:14px 16px}
 .teamAction p{margin:6px 0 10px}
 .teamTools{flex-wrap:wrap}

@@ -90,7 +90,7 @@ function teamDraw(){
     <small>${tr('Letzte 2 Std. · protokollierte Dateiwerkzeuge. Shell-Befehle können weitere Dateien betreffen.')}</small></div>`+
     (!teamHistory.length&&!teamRequest?'<div class="teamIntro"><h3>'+tr('Wobei brauchst du eine zweite Meinung?')+'</h3><p>'+tr('Prüfe, ob sich Aufgaben überschneiden, oder lass dir für die nächsten zwei bis drei Stunden konkrete Schritte vorschlagen.')+'</p></div>':'')+
     teamHistory.map((r,n)=>`<div class="teamMine">${esc(tr(r.text))}</div><article><small>Claude ${teamTitles[r.model]} · ${time(r.at)} · ${fmt(r.tokens)} ${tr('Tok. ohne Cache-Lesen')}</small>
-      <div class="teamAnswer">${esc(r.answer)}</div>
+      <div class="teamAnswer">${markdown(r.answer)}</div>
       ${r.actions.map((a,i)=>`<div class="teamAction"><b>${a.target} · ${esc(a.title)}</b><p>${esc(a.task)}</p>
       ${btn('teamDraft',a.kind==='sub'?'git-fork':'pencil-line',a.kind==='sub'?tr('Subagent vorbereiten'):tr('Im Chat vorbereiten'),'','data-n="'+n+'" data-i="'+i+'"')}</div>`).join('')}</article>`).join('')+
     (teamRequest?'<div class="teamMine">'+esc(teamRequest.label)+'</div><p class="violet">'+tr('Claude prüft die ausgewählten Sessions …')+'</p>':'')

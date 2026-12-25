@@ -7,6 +7,8 @@ Lokales Dashboard (Windows, experimentell macOS und Linux) zum Beobachten und St
 - `monitor.mjs`: liest Sessions und Protokolle unter `~/.claude`, erkennt Warnungen
 - `cli.mjs`: Start, Stopp, Diagnose, `claude` mit Mod. Alle `.cmd`- und `.sh`-Dateien rufen nur dieses Skript auf
 - `background.mjs`: Sessions ohne Fenster über `claude --bg`, `respawn` und `stop`
+- `commands.mjs`: Befehle und Skills aus `$.command.list()`. Eingebaute Befehle nur aus der geprüften Liste, der Rest braucht das Terminal
+- `public/markdown.js`: farbige, maskierte Darstellung von Claudes Antworten; `public/slash.js`: Befehlsliste im Chat
 - `terminal.mjs`: neue Terminalfenster unter macOS und Linux
 - `paths.mjs`: Suche nach CLIs und Projektordnern, Umgebungsvariablen
 - `assistant.mjs` + `codex.mjs`: Codex-Assistent; `team.mjs` + `claude.mjs`: Claude-Assistent

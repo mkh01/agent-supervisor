@@ -4,6 +4,7 @@ import os from 'node:os'
 import {createHash} from 'node:crypto'
 import {suggest} from './suggestions.mjs'
 import {parseInterview} from './interview.mjs'
+import {commandText,commandOutput} from './commands.mjs'
 
 // Adapted from Pa8dy/Agent-Ops-Dashboard server.js (targetOf, readUsage,
 // trailAlerts), David Byers, MIT. See LICENSE-Agent-Ops.txt.
@@ -63,6 +64,10 @@ export function stats(t){
     longest:t.actions.filter(a=>a.end).sort((a,b)=>(b.end-b.ts)-(a.end-a.ts)).slice(0,6)}
 }
 const safe = s=>String(s||'').replace(/(?:sk-|ghp_|Bearer |eyJ)[\w.-]{10,}/gi,'•••').replace(/\s+/g,' ').slice(0,130)
+function addMessage(t,message){
+  t.messages.push(message)
+  if(t.messages.length>60)t.messages.shift()
+}
 function chatText(raw){
   return raw.slice(0,48000).replace(/(?:sk-|ghp_|Bearer |eyJ)[\w.-]{10,}/gi,'•••').replace(/(password|token|key|passwort)\s*[:=]\s*\S+/gi,'$1=•••')+(raw.length>48000?'\n[… gekürzt]':'')
 }
@@ -80,6 +85,14 @@ export function activity(t,state,main){
 }
 function record(t,r){
   const m=r.message, ts=Date.parse(r.timestamp)
+  // Lokale Befehle wie /context starten keine Runde. Ihre Ausgabe gehört trotzdem in den Chat.
+  const local=r.type==='system'&&r.subtype==='local_command'?r.content:r.type==='user'&&!r.isMeta&&/^\s*<local-command-/.test(m?.content)?m.content:null
+  if(ts&&typeof local==='string'&&!r.isSidechain){
+    const command=commandText(local),output=commandOutput(local)
+    if(command)addMessage(t,{ts,text:chatText(command),mine:true})
+    else if(output)addMessage(t,{ts,text:chatText(output),output:true})
+    return
+  }
   if(!m || !ts || !['assistant','user'].includes(r.type))return
   t.start ||= ts
   t.last = ts
@@ -93,9 +106,11 @@ function record(t,r){
     if(m.usage)t.msgs.set(m.id||r.uuid||t.msgs.size,m.usage)
     t.done=m.stop_reason==='end_turn'
   }
+  const shown=t.messages.at(-1)
+  if(r.type==='user'&&r.isMeta&&shown?.output&&!shown.full&&ts-shown.ts<3000&&typeof m.content==='string'&&/^\s*#/.test(m.content))Object.assign(shown,{text:chatText(m.content.trim()),full:true})
   if(r.type==='user'&&!r.isMeta&&!r.toolUseResult&&!r.isCompactSummary){
     const raw=typeof m.content==='string'?m.content:Array.isArray(m.content)&&!m.content.some(b=>b.type==='tool_result')?m.content.filter(b=>b.type==='text').map(b=>b.text).join(' '):''
-    const text=raw.trim()
+    const text=commandText(raw)||raw.trim()
     if(text&&!text.startsWith('<')&&!text.startsWith('[')){
       t.turn=ts
       t.prompt=text.slice(0,3500)
@@ -176,7 +191,7 @@ export function scan(file){
       const end=data.lastIndexOf(10)+1
       rem=data.subarray(end)
       for(const line of data.toString('utf8',0,end).split('\n')){
-        if(!line.includes('"message"'))continue
+        if(!line.includes('"message"')&&!line.includes('"local_command"'))continue
         try{record(t,JSON.parse(line))}catch{}
       }
       t.pos=off-rem.length

@@ -1,6 +1,6 @@
 {
   "name": "agent-supervisor",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "Local dashboard for watching and steering Claude Code sessions and subagents",
   "author": "Mahmoud Khawatmi",
@@ -16,6 +16,6 @@
     "start": "node cli.mjs start",
     "stop": "node cli.mjs stop",
     "doctor": "node cli.mjs doctor",
-    "test": "node --test test.mjs assistant.test.mjs team.test.mjs paths.test.mjs i18n.test.mjs terminal.test.mjs smoke.test.mjs"
+    "test": "node --test test.mjs assistant.test.mjs team.test.mjs paths.test.mjs i18n.test.mjs terminal.test.mjs chat.test.mjs smoke.test.mjs"
   }
 }

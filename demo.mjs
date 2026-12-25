@@ -31,7 +31,7 @@ export function reset(){
   m.trail[0].file='Dashboard.test.tsx'
   m.trail[1].file='Dashboard.tsx'
   dashboard.ideas=suggest('Passe das Dashboard an',dashboard.agents,dashboard.ideaKey)
-  m.history=[{ts:now-10000,mine:true,text:'Passe das Dashboard an. Frag mich nach der Navigation.'},{ts:now,text:'Welche Navigation möchtest du?\nA) Seitenleiste (empfohlen für viele Bereiche)\nB) Menü oben\nC) Kompaktes Menü'}]
+  m.history=[{ts:now-10000,mine:true,text:'Passe das Dashboard an. Frag mich nach der Navigation.'},{ts:now-6000,text:'## Stand\n**Fertig:** Die Übersicht lädt Daten aus `Dashboard.tsx`.\n\n- Die Karten passen sich der Breite an.\n- Der Test `Dashboard.test.tsx` läuft durch.\n\n**Noch offen:** Die Navigation fehlt.\n\n```ts\nconst cards = 4 // pro Zeile\n```'},{ts:now,text:'Welche Navigation möchtest du?\nA) Seitenleiste (empfohlen für viele Bereiche)\nB) Menü oben\nC) Kompaktes Menü'}]
   m.replyAt=now
   m.interview=parseInterview(m.history.at(-1).text)
   m.preview='Welche Navigation möchtest du?'

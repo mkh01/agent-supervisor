@@ -5,6 +5,7 @@ import {privateRuns} from './claude.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {randomBytes,randomUUID} from 'node:crypto'
+import {cleanCommands,commandOf,commandLine,demoCommands} from './commands.mjs'
 import {discover,read,reportFor,messagesFor} from './monitor.mjs'
 import {execFile} from 'node:child_process'
 import {demo} from './demo.mjs'
@@ -174,6 +175,10 @@ function bridge(body,res){
   }
   if(!Array.isArray(agents))return reply(res,{},400)
   Object.assign(link,{time:Date.now(),agents,turns,peerSend:body.peerSend===true,spawnCapable:body.spawnCapable===true,controls:body.controls,cancelAsk:body.cancelAsk===true})
+  const commands=cleanCommands(body.commands)
+  if(commands?.length)Object.assign(link,{commands,commandsAt:Date.now()})
+  // Neue Skills und Plugins erscheinen spätestens nach einer Minute.
+  const wantCommands=!(Date.now()-link.commandsAt<60000)
   if(body.limits?.length){
     const values=body.limits.filter(x=>['five_hour','seven_day'].includes(x.kind)&&Number.isFinite(x.percentUsed)).map(({kind,percentUsed,resetsAt})=>({kind,percentUsed,resetsAt}))
     if(values.length && (!taken||body.measured>taken)){
@@ -197,7 +202,7 @@ function bridge(body,res){
     c.sent=true
     return reply(res,{proof,command:c})
   }
-  reply(res,{proof})
+  reply(res,{proof,wantCommands})
 }
 function control(body,res){
   const {session,agent,kind,text,turn}=body
@@ -247,10 +252,13 @@ function control(body,res){
   }else if(kind==='stop'){
     if(!turn||turn!==link.turns?.[agent]||body.closing&&link.ask?.id!==body.ask)return error('Runde oder Rückfrage hat sich geändert. Bitte erneut prüfen.')
   }else if(kind!=='message'||typeof text!=='string'||!text.trim()||text.length>2500)return error('Ungültige Nachricht.')
+  const command=kind==='message'&&agent==='main'&&!relay?commandOf(text,link.commands):null
+  if(command?.terminal)return error('Dieser Befehl geht nur im Terminal.')
   const message=relay&&agent!=='main'?(body.lang==='en'?'Please forward this message to subagent '+agent+' and confirm whether it was delivered. Do not start a replacement agent. Message:\n':'Bitte leite diese Nachricht an den Unteragenten '+agent+' weiter und bestätige, ob die Zustellung geklappt hat. Keinen Ersatzagenten starten. Nachricht:\n')+text:text
   const created=Date.now()
   link.command={session,agent,kind:relay?'peer':kind,text:message,turn,id:randomUUID(),created,resume:body.resume===true}
-  if(kind==='message'&&body.interview===true&&agent==='main'&&!s.launch?.interview)link.command.text+='\n\n'+interviewPrompt(body.lang)
+  if(command)Object.assign(link.command,{kind:'command',name:command.name,args:command.args})
+  else if(kind==='message'&&body.interview===true&&agent==='main'&&!s.launch?.interview)link.command.text+='\n\n'+interviewPrompt(body.lang)
   if(kind==='spawn'){
     const task=body.manual===true?'manual/'+body.nonce:turn+'/'+body.idea
     spawned.add(task)
@@ -267,7 +275,7 @@ function control(body,res){
       if(kind==='message'){
         const k=session+'/'+agent
         const history=sent.get(k)||[]
-        history.push({ts:created,text,mine:true,relay:relay&&agent!=='main'})
+        history.push({ts:created,text:command?commandLine(command):text,mine:true,relay:relay&&agent!=='main'})
         sent.set(k,history.slice(-15))
       }
       reply(res,{ok:true,started})
@@ -276,7 +284,7 @@ function control(body,res){
 }
 // Fertiger Befehl zum Kopieren, passend zu PowerShell oder sh.
 const launcher=windows?"& '"+path.resolve('claude-supervised.cmd').replaceAll("'","''")+"'":"'"+path.resolve('claude-supervised.sh').replaceAll("'","'\\''")+"'"
-const assets={'/':['index.html','text/html'],'/i18n.js':['i18n.js','text/javascript'],'/style.css':['style.css','text/css'],'/app.js':['app.js','text/javascript'],'/team.js':['team.js','text/javascript'],'/team.css':['team.css','text/css'],'/assistant.js':['assistant.js','text/javascript'],'/order.js':['order.js','text/javascript'],'/inbox.js':['inbox.js','text/javascript'],'/workspace.js':['workspace.js','text/javascript'],'/close.js':['close.js','text/javascript'],'/logo.svg':['logo.svg','image/svg+xml']}
+const assets={'/':['index.html','text/html'],'/i18n.js':['i18n.js','text/javascript'],'/markdown.js':['markdown.js','text/javascript'],'/slash.js':['slash.js','text/javascript'],'/style.css':['style.css','text/css'],'/app.js':['app.js','text/javascript'],'/team.js':['team.js','text/javascript'],'/team.css':['team.css','text/css'],'/assistant.js':['assistant.js','text/javascript'],'/order.js':['order.js','text/javascript'],'/inbox.js':['inbox.js','text/javascript'],'/workspace.js':['workspace.js','text/javascript'],'/close.js':['close.js','text/javascript'],'/logo.svg':['logo.svg','image/svg+xml']}
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
   res.setHeader('Cache-Control','no-store')
@@ -339,6 +347,12 @@ const server=http.createServer(async(req,res)=>{
       if(!s)return reply(res,{error:'Session beendet.'},404)
       const rows=inbox.collectReplies(s,body.after,a=>messagesFor(s.id,a.id),a=>reportFor(s.id,a.id))
       return reply(res,{rows})
+    }
+    if(url==='/commands'){
+      if(body.demo===true)return reply(res,{commands:demoCommands,ready:true})
+      const link=links.get(body.session)
+      if(!sessions.some(s=>s.id===body.session))return reply(res,{error:'Session beendet.'},404)
+      return reply(res,{commands:(link?.commands||[]).filter(c=>!c.terminal),ready:!!link?.commands})
     }
     if(url==='/messages'){
       const {session,agent}=body

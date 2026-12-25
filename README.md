@@ -48,6 +48,8 @@ To connect a session, start it from the dashboard with **Start Claude**, or run 
 
 New sessions run without a window by default, using Claude Code's own background sessions. You chat, answer questions and approve actions in the dashboard. **Manage session → Open in terminal** opens a terminal when you want one, and you can close that window at any time.
 
+Type `/` in the chat of the main agent, or select **Commands and skills**, to use your own skills, plugin skills and many built-in Claude commands. Commands that need their own menu, such as `/config` or `/model`, only work in the terminal.
+
 - The first session in a new project opens a terminal once so that you can trust the folder.
 - Claude pauses these sessions after about an hour without work and when the computer restarts. Continue them with **Start Claude → Paused sessions**.
 - Without a window, Claude edits files directly in the project folder, just as in a terminal.

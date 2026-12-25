@@ -58,7 +58,7 @@ function replyRow(r){
   const attrs='data-a="'+esc(a.id)+'"'
   const fresh=r.at>(seen()[inbox.id+'/'+a.id]||0)
   const openAction=a.ask&&!a.ask.interview?tr('Prüfen'):pendingReply(a)?tr('Antwort geben'):'Chat'
-  const blocks=replies.slice().reverse().map(m=>'<section><small>'+(m.report?tr('Abschlussbericht'):m.question?tr('Rückfrage'):tr('Antwort'))+' · '+date(m.ts)+'</small><div>'+esc(m.text)+'</div></section>')
+  const blocks=replies.slice().reverse().map(m=>'<section><small>'+(m.report?tr('Abschlussbericht'):m.question?tr('Rückfrage'):tr('Antwort'))+' · '+date(m.ts)+'</small>'+markdown(m.text)+'</section>')
   const body=(blocks[0]||'')+(blocks.length>1?'<details data-agent="older/'+esc(a.id)+'"><summary>'+I('chevron-right',16)+'<span>'+tr('Frühere Beiträge')+' · '+(blocks.length-1)+'</span></summary>'+blocks.slice(1).join('')+'</details>':'')
   return '<article class="replyCard '+(fresh?'fresh':'')+'">'+
     '<div class="replyTop">'+status(a)+'<b class="truncate grow" title="'+esc(title(a))+'">'+esc(title(a))+'</b><small>'+date(r.at||a.last||data.now)+'</small>'+

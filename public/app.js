@@ -277,6 +277,7 @@ const drafts=new Map((()=>{
     return saved
   }catch{return []}
 })())
+const ownText=text=>esc(text).replace(/^\/[\w:.-]+(?=\s|$)/,'<b class="command">$&</b>')
 async function loadHistory(){
   const box=$('#history')
   if(!box||box.loading)return
@@ -286,7 +287,7 @@ async function loadHistory(){
   try{
     const messages=sim?(a.history||[]):(await api('/messages',{session:s.id,agent:a.id})).messages
     if(box!==$('#history'))return
-    const html=messages.map(m=>`<section class="bubble ${m.mine?'mine':''}"><small>${m.mine?(m.relay?tr('Du · an Hauptagent übergeben'):tr('Du')):m.report?tr('Abschlussbericht'):m.question?tr('Rückfrage'):'Agent'} · ${date(m.ts)}</small><div>${esc(m.question?m.text.replaceAll('(Mehrfachauswahl)',tr('(Mehrfachauswahl)')):m.text)}</div></section>`).join('')||'<p class="hint">'+tr('Noch keine Textbeiträge für diesen Agenten.')+'</p>'
+    const html=messages.map(m=>`<section class="bubble ${m.mine?'mine':''}"><small>${m.mine?(m.relay?tr('Du · an Hauptagent übergeben'):tr('Du')):m.report?tr('Abschlussbericht'):m.question?tr('Rückfrage'):m.output?tr('Ausgabe des Befehls'):'Claude'} · ${date(m.ts)}</small>${m.mine?'<div class="plain">'+ownText(m.text)+'</div>':markdown(m.question?m.text.replaceAll('(Mehrfachauswahl)',tr('(Mehrfachauswahl)')):m.text)}</section>`).join('')||'<p class="hint">'+tr('Noch keine Textbeiträge für diesen Agenten.')+'</p>'
     const bottom=!box.last||box.scrollHeight-box.scrollTop-box.clientHeight<45
     put('#history',html)
     const last=messages.at(-1)
@@ -304,12 +305,14 @@ function chat(ag){
   const enabled=!!(current.online||current.via)
   target.via=current.via
   target.resume=finished
+  const commands=ag.id==='main'&&(sim||!!current.online)
+  closeSlash()
   const draftKey=session+'/'+ag.id
   const route=sim?'Simulation':current.online?tr('Direkt an')+' '+title(ag):indirect?tr('Über den Hauptagenten'):enabled?tr('An den Hauptagenten'):tr('Nur Lesen')
   const hint=sim?tr('Simulierter Chat ohne Tokenverbrauch.'):!enabled?tr('Für Direktnachrichten die Session verbinden.'):indirect?tr('Der Hauptagent erhält deine Bitte zur Weiterleitung. Die Zustellung an den Unteragenten ist damit noch offen.'):tr('Strg + Enter sendet · Nachrichten können Claude-Tokens verbrauchen.')
   const suggested=current.alerts.find(x=>x.id===ag.id)?.action||
     (finished?tr('Bitte anhand der vorhandenen Ergebnisse antworten. Welche Nachweise fehlen?'):tr('Bitte beim nächsten sicheren Schritt kurz Ergebnis, Blocker und Restzeit melden. Laufende Arbeit nicht abbrechen.'))
-  const full=btn('expand',expandChat?'shrink':'expand',expandChat?tr('Kompakt'):tr('Vollbild'),'link')
+  const full=btn('expand',fullChat()?'shrink':'expand',fullChat()?tr('Kompakt'):tr('Vollbild'),'link')
   const closeControl=btn('confirmExit','circle-stop','','square danger','data-s="'+session+'" title="'+tr('Session schließen')+'" aria-label="'+tr('Session schließen')+'"')
   show((sim?'Simulation · ':'')+'Chat '+full+closeControl,`<div class="chat"><div class="row">${bot(current.agents.indexOf(ag))}<div class="grow"><h3>${esc(title(ag))}</h3><small>${esc(current.title)} · ${model(ag)}</small></div><div id="chatStatus">${status(ag)}</div></div>
     ${!current.online&&current.remote?'<div class="chatRemote">'+remoteLink(current)+'</div>':''}
@@ -318,18 +321,20 @@ function chat(ag){
     <div class="row chatTools"><b class="${indirect?'gold':'mint'} truncate">${esc(route)}</b><span class="grow"></span>
     ${enabled&&ag.id==='main'&&!sim?'<label class="row interviewToggle"><input type="checkbox" id="chatInterview" '+(current.launch?.interview?'checked disabled':view().interviews?.[session]?'checked':'')+'>'+tr('Interviewmodus')+'</label>':''}
     ${ag.id==='main'?advisorButton(current):''}
+    ${commands?btn('slash','terminal',tr('Befehle und Skills'),'link','aria-controls="slash"'):''}
     ${enabled?btn('suggest','pencil-line',tr('Vorschlag'),'link'):''}</div>
     ${finished?'<p class="gold">'+tr('Dieser Agent hat bereits abgeschlossen. Eine neue Nachricht kann ihn erneut starten.')+'</p>':''}
-    ${enabled?'<textarea maxlength="2500" aria-label="'+tr('Nachricht')+'" placeholder="'+tr('Nachricht schreiben …')+'"></textarea>':''}
+    <div id="slash" role="listbox" aria-label="${tr('Befehle und Skills')}" hidden></div>
+    ${enabled?'<textarea maxlength="2500" aria-label="'+tr('Nachricht')+'" placeholder="'+(commands?tr('Nachricht schreiben … oder / für Befehle und Skills'):tr('Nachricht schreiben …'))+'"></textarea>':''}
     <small class="chatHint">${hint}</small><div id="delivery" role="status"></div>
     ${enabled?btn('do-message','send',indirect?tr('Hauptagent bitten'):tr('Senden'),'primary wide'):btn('help','plug',tr('Session verbinden'),'wide')}</div>`)
-  if(expandChat)dialog.classList.add('maxChat')
+  if(fullChat())dialog.classList.add('maxChat')
   if($('#chatInterview'))$('#chatInterview').onchange=e=>{(view().interviews??={})[target.session]=e.target.checked;saveView()}
   if(enabled){
     const input=$('.chat textarea')
     input.value=drafts.get(draftKey)??(sim&&ag.id==='tests'?suggested:'')
-    input.onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('[data-act="do-message"]').click()}
-    input.oninput=()=>drafts.set(draftKey,input.value)
+    input.onkeydown=e=>{if(commands&&slashKey(e))return;if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('[data-act="do-message"]').click()}
+    input.oninput=()=>{drafts.set(draftKey,input.value);if(commands)slashInput(input)}
     $('[data-act="suggest"]').onclick=()=>{
       if(!input.value.includes(suggested))input.value=(input.value.trim()+' '+suggested).trim().slice(0,2500)
       input.oninput()
@@ -343,6 +348,7 @@ async function send(kind,button){
   const payload={...target,kind}
   if(kind==='message'){
     payload.text=$('.chat textarea').value.trim()
+    closeSlash()
     payload.interview=!!$('#chatInterview')?.checked
     if(!payload.text)return $('textarea').focus()
     put('#delivery',tr('Warte auf Bestätigung …'))
@@ -389,6 +395,8 @@ async function handle(b){
   if(act==='composeAnswers')return composeAnswers()
   if(['inbox','inboxFilter','readAll','readOne','replyChat','backInbox'].includes(act))return inboxAction(b)
   if(['stopOnly','hide','folderMenu','fold','rename','saveName','confirmExit','exit','projectStart','new','launch','paused','resume','attach','custom','quickChat','mainChat','expand','option','answer','terminal'].includes(act))return workspaceAction(b)
+  if(act==='slash')return toggleSlash()
+  if(act==='slashPick')return pickSlash(+b.dataset.i)
   if(act==='hidden')return restoreDialog()
   if(['restore','restoreAll','hideOne','hideProject'].includes(act)){
     const v=view()
@@ -426,7 +434,7 @@ async function handle(b){
     const agent=current.agents.find(x=>x.id===focusId)
     if(act==='report'){
       const {text}=await api('/report',{session,agent:agent.id})
-      return show(tr('Abschlussbericht'),'<h3>'+esc(title(agent))+'</h3><p>'+tr('Originaltext des Agenten')+' · '+time(agent.last)+'</p><pre>'+esc(text)+'</pre>')
+      return show(tr('Abschlussbericht'),'<h3>'+esc(title(agent))+'</h3><p>'+tr('Originaltext des Agenten')+' · '+time(agent.last)+'</p>'+markdown(text))
     }
     return show(tr('Laufzeit')+' · '+esc(title(agent)),timing(agent,true)+'<h4>'+tr('Längste abgeschlossene Aufrufe')+'</h4>'+agent.stats.longest.map(e=>actionRow(e,true)).join('')+'<h4>'+tr('Verlauf · letzte')+' '+agent.trail.length+' '+tr('Aktionen')+'</h4>'+agent.trail.slice().reverse().map(e=>actionRow(e,agent.state==='done')).join(''))
   }

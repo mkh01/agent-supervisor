@@ -4,7 +4,8 @@ const sidKey=(s,a)=>s.id+'/'+a.id
 function readTimes(){
   try{return JSON.parse(localStorage.getItem(readKey))||{}}catch{return {}}
 }
-let readAt=readTimes(),demoRead={},expandChat=false,autoChat=null
+let readAt=readTimes(),demoRead={},autoChat=null
+const fullChat=()=>prefs.compactChat!==true
 function seen(){return sim?demoRead:readAt}
 function unread(s,a){return !!a.replyAt&&a.replyAt>(seen()[sidKey(s,a)]||0)}
 function storeSeen(){
@@ -341,9 +342,10 @@ async function workspaceAction(b){
   if(act==='quickChat')return openChat(item,item.agents.find(x=>x.id===a))
   if(act==='mainChat')return openChat(current,current.agents[0])
   if(act==='expand'){
-    expandChat=!expandChat
-    dialog.classList.toggle('maxChat',expandChat)
-    b.innerHTML=I(expandChat?'shrink':'expand')+(expandChat?tr('Kompakt'):tr('Vollbild'))
+    prefs.compactChat=fullChat()
+    saveView()
+    dialog.classList.toggle('maxChat',fullChat())
+    b.innerHTML=I(fullChat()?'shrink':'expand')+(fullChat()?tr('Kompakt'):tr('Vollbild'))
     return
   }
   if(act==='option'){

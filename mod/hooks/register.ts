@@ -1,7 +1,7 @@
 import type { Register, EngineInterface } from 'claude-code'
 
 const turns:Record<string,string>={}
-let session='', key='', proof='', busy=false, measured=0
+let session='', key='', proof='', busy=false, measured=0, wanted=false
 let results:{id:string, error?:string, spawned?:string}[]=[]
 const types=new Map<string,string>()
 const launched=new Set<string>()
@@ -58,7 +58,10 @@ async function pulse($:EngineInterface){
   try{
     const agents=(await $.agent.list().catch(()=>[])).map(a=>({id:a.id,name:a.name,parentId:a.parentId,type:a.type,status:a.status,description:a.description}))
     const limits=(await $.session.usage().catch(()=>null))?.rateLimits
-    const {command:c}=await request($,{agents,turns,limits,results,measured,peerSend:true,spawnCapable:true,controls:4,cancelAsk:true})
+    // Gekürzt, damit auch sehr viele Skills in eine Anfrage passen.
+    const commands=wanted?(await $.command.list().catch(()=>[])).slice(0,800).map(({name,description,source,plugin})=>({name,description:String(description||'').slice(0,300),source,plugin})):undefined
+    const {command:c,wantCommands}=await request($,{agents,turns,limits,results,measured,commands,peerSend:true,spawnCapable:true,controls:4,cancelAsk:true})
+    wanted=wantCommands===true
     results=[]
     if(!c)return
     let error,spawned
@@ -74,6 +77,9 @@ async function pulse($:EngineInterface){
       }else if(c.kind==='peer'&&/^[a-f0-9-]{36}$/i.test(c.session)&&c.session!==session){
         const r=await $.session.send({to:{sessionId:c.session},text:c.text})
         if(!r.isDelivered)error=String(r.reason)
+      }else if(c.kind==='command'&&c.agent==='main'){
+        // Claude führt den Befehl erst bei freier Eingabe aus. Nur frühe Ablehnungen lassen sich melden.
+        await Promise.race([$.command.run({command:c.name,args:c.args}),$.clock.sleep(1500)])
       }else if(c.kind==='message'&&c.agent==='main'){
         if(c.idleOnly&&(c.session!==session||Object.keys(turns).length||agents.some(a=>['running','pending','waiting'].includes(a.status))))throw Error('Session ist noch aktiv.')
         const r=await $.prompt.submit({text:c.text,asUser:true})

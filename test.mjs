@@ -364,6 +364,23 @@ test('Mod mit nachgebildeter Claude-Schnittstelle, Freigabe, Rückfall, Agentenn
   tick();await flush()
   assert.equal(jobs.at(-1).prompt,'Menü')
   assert.equal(jobs.length,5)
+  const sent=[],ran=[]
+  $.command={list:async()=>Array.from({length:2000},(_,i)=>({name:'skill'+i,description:'x'.repeat(5000),source:'user'})),run:async c=>{ran.push(c);if(c.command==='fehlt')throw Error('unknown')}}
+  $.clock.sleep=async()=>{}
+  command=undefined
+  $.http.fetch=async(url,o)=>{sent.push(o.body);return {ok:true,text:JSON.stringify({proof:'pass',command,wantCommands:true})}}
+  tick();await flush()
+  command={id:9,kind:'command',agent:'main',name:'skill1',args:'Text'}
+  tick();await flush()
+  command={...command,id:10,name:'fehlt'}
+  tick();await flush()
+  command=undefined
+  tick();await flush()
+  assert.equal(JSON.parse(sent[0]).commands,undefined)
+  assert.equal(JSON.parse(sent[1]).commands.length,800)
+  assert.ok(Buffer.byteLength(sent[1])<512000)
+  assert.deepEqual(ran,[{command:'skill1',args:'Text'},{command:'fehlt',args:'Text'}])
+  assert.match(JSON.parse(sent.at(-1)).results[0].error,/unknown/)
   $.http.fetch=async()=>{throw Error('offline')}
   assert.deepEqual(await ask(),{})
 })
