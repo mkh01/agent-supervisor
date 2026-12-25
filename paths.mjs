@@ -4,10 +4,13 @@ import os from 'node:os'
 
 const windows=process.platform==='win32'
 const home=os.homedir()
+// npm legt unter Windows nur .cmd-Dateien in PATH. Die .exe liegt daneben, auch bei nvm oder eigenem npm-Ordner.
+const npm={claude:'node_modules/@anthropic-ai/claude-code/bin/claude.exe'}
 // Unter Windows nur echte .exe-Dateien: execFile startet .cmd-Dateien nicht ohne Shell.
 export function findCli(name,override,known,env=process.env,exists=fs.existsSync,suffix=windows?'.exe':''){
   if(override)return override
-  const onPath=(env.PATH||env.Path||'').split(path.delimiter).map(d=>d.replace(/^"|"$/g,'')).filter(d=>path.isAbsolute(d)).map(d=>path.join(d,name+suffix))
+  const onPath=(env.PATH||env.Path||'').split(path.delimiter).map(d=>d.replace(/^"|"$/g,'')).filter(d=>path.isAbsolute(d))
+    .flatMap(d=>[path.join(d,name+suffix),...(suffix&&npm[name]?[path.join(d,npm[name])]:[])])
   return [...known,...onPath].find(f=>exists(f))||known[0]
 }
 export const claudeCli=()=>findCli('claude',process.env.AGENT_SUPERVISOR_CLAUDE,windows?[

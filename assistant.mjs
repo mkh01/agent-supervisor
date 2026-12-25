@@ -5,7 +5,10 @@ import {review} from './codex.mjs'
 import {messagesFor,reportFor} from './monitor.mjs'
 
 const folders=['','docs','docs/evolution','docs/plans','plans']
+// Der Projektordner darf eine Verknüpfung sein. Verknüpfungen darin bleiben gesperrt.
+const real=root=>{try{return fs.realpathSync(root)}catch{return root}}
 export function plans(root){
+  root=real(root)
   const files=[]
   for(const folder of folders){
     try{
@@ -22,7 +25,7 @@ export function plans(root){
 function planText(root,name){
   if(!name)return ''
   if(!plans(root).includes(name))throw Error('Plan nicht mehr verfügbar.')
-  const file=path.join(root,name)
+  const file=path.join(real(root),name)
   if(fs.realpathSync(file)!==file||fs.statSync(file).size>2**20)throw Error('Plan zu groß oder nicht lokal lesbar.')
   return clean(fs.readFileSync(file,'utf8'),5000)
 }

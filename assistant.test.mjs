@@ -123,6 +123,17 @@ test('Nur explizit gewählter Plan, begrenzter Auszug, kein Zugriff über Pfadwe
   try{
     fs.writeFileSync(file,'token=abcdef\n'+'x'.repeat(8000))
     assert.deepEqual(plans(cwd),['backlog.md'])
+    const link=cwd+'-link'
+    fs.symlinkSync(cwd,link,'junction')
+    try{
+      assert.deepEqual(plans(link),['backlog.md'])
+      assert.ok(context({...s,cwd:link},'backlog.md').Plan)
+      fs.symlinkSync(cwd,path.join(cwd,'docs'),'junction')
+      assert.deepEqual(plans(cwd),['backlog.md'])
+    }finally{
+      fs.rmSync(path.join(cwd,'docs'),{force:true,recursive:true})
+      fs.unlinkSync(link)
+    }
     assert.equal(context(s).Plan,'')
     assert.ok(context(s,'backlog.md').Plan.length<5050)
     assert.ok(!context(s,'backlog.md').Plan.includes('abcdef'))

@@ -11,6 +11,8 @@ test('CLI-Suche: Vorgabe, bekannter Pfad, PATH und Rückfall',()=>{
   assert.equal(findCli('claude','X:/eigene.exe',['a'],env,()=>true),'X:/eigene.exe')
   assert.equal(findCli('claude','',['a','b'],env,f=>f==='b'),'b')
   assert.equal(findCli('claude','',['a'],env,f=>f===onPath,'.exe'),onPath)
+  const viaNpm=path.join(dir,'node_modules/@anthropic-ai/claude-code/bin/claude.exe')
+  assert.equal(findCli('claude','',['a'],env,f=>f===viaNpm,'.exe'),viaNpm)
   assert.equal(findCli('claude','',['a'],env,()=>false),'a')
 })
 test('Projektordner und fest installierter Mod',()=>{
