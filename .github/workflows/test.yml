@@ -21,3 +21,22 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+  # Finds a real Claude Code installation. No login, so no session is started.
+  setup-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install --global @anthropic-ai/claude-code
+      - run: npm run doctor
+      - run: node cli.mjs start --no-open
+      - run: node cli.mjs stop

@@ -10,7 +10,7 @@ test('CLI-Suche: Vorgabe, bekannter Pfad, PATH und Rückfall',()=>{
   const onPath=path.join(dir,'claude.exe')
   assert.equal(findCli('claude','X:/eigene.exe',['a'],env,()=>true),'X:/eigene.exe')
   assert.equal(findCli('claude','',['a','b'],env,f=>f==='b'),'b')
-  assert.equal(findCli('claude','',['a'],env,f=>f===onPath),onPath)
+  assert.equal(findCli('claude','',['a'],env,f=>f===onPath,'.exe'),onPath)
   assert.equal(findCli('claude','',['a'],env,()=>false),'a')
 })
 test('Projektordner und fest installierter Mod',()=>{
