@@ -78,6 +78,7 @@ function remoteLink(s,label=tr('In Claude öffnen')){
   if(!/^session_[a-zA-Z0-9]{12,60}$/.test(s?.remote))return ''
   return '<a class="remoteLink" href="https://claude.ai/code/'+s.remote+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+I('arrow-up-right')+esc(label)+'</a>'
 }
+const attachButton=(s,cls,label=tr('Im Terminal öffnen'))=>!sim&&s.background?btn('attach','square-terminal',label,cls,'data-s="'+s.id+'"'):''
 function openQuestion(s){
   const a=s.agents.find(a=>a.ask||a.waitingQuestion||a.state==='waiting')
   if(!a)return ''
@@ -86,7 +87,7 @@ function openQuestion(s){
 function sessionMenu(s){
   const attrs='data-s="'+s.id+'"'
   show(tr('Session verwalten'),'<h3>'+esc(s.title)+'</h3><p class="hint">'+esc(s.cwd)+'</p>'+
-    openQuestion(s)+btn('rename','pencil-line',tr('Umbenennen'),'pick',attrs)+btn('hideOne','hide',tr('Session ausblenden'),'pick',attrs)+
+    openQuestion(s)+attachButton(s,'pick')+btn('rename','pencil-line',tr('Umbenennen'),'pick',attrs)+btn('hideOne','hide',tr('Session ausblenden'),'pick',attrs)+
     btn('hideProject','folder',tr('Projekt ausblenden'),'pick',attrs)+
     '<p class="hint">'+tr('Ausblenden entfernt auch Hinweise aus deiner Ansicht. Claude arbeitet weiter.')+'</p>'+
     btn('confirmExit','circle-stop',tr('Session schließen'),'pick danger',attrs)+
@@ -143,18 +144,48 @@ function launcherForm(cwd){
   const paths=projects.slice().sort((x,y)=>Number(y===preferred)-Number(x===preferred))
   const options=paths.map(p=>'<option value="'+esc(p)+'">'+esc(p.split(/[\\/]/).at(-1))+'</option>').join('')
   show(tr('Claude starten'),'<div class="form"><label>'+tr('Projektordner')+'<select id="folder">'+options+'</select></label>'+
-    '<label>'+tr('Sessionname')+' <small>optional</small><input id="alias" maxlength="80" placeholder="'+tr('z. B. iPhone · QA Build 305')+'"></label>'+
+    '<label>'+tr('Sessionname')+' <small>optional</small><input id="alias" maxlength="80" placeholder="'+tr('z. B. Anmeldung · Tests')+'"></label>'+
     '<label>'+tr('Modell')+'<select id="model"><option value="">'+tr('Claude-Standard')+'</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku</option><option value="fable">Fable</option></select></label>'+
     '<label class="row"><input type="checkbox" id="interview" '+(prefs.interview?'checked':'')+'> '+tr('Interviewmodus')+'</label><small>'+tr('Kurzes Ergebnis, eine Entscheidungsfrage pro Runde und Optionen mit Empfehlung im Chat.')+'</small>'+
-    (data.tabs?'<label class="row"><input type="checkbox" id="tabs" checked> '+tr('Ein Terminalfenster mit Tabs')+'</label>':'')+
-    '<small>'+tr('Offizielles Claude Code im gewählten Ordner. Prüfe bei neuen Projekten die Vertrauensabfrage im Terminal. Verfügbare Modelle hängen vom Abo ab.')+'</small>'+
+    '<label>'+tr('Anzeige')+'<select id="view">'+[['background',tr('Ohne Fenster, nur im Dashboard')],...(data.tabs?[['tabs',tr('Im Terminal, als Tab')]]:[]),['window',tr('Im Terminal, eigenes Fenster')]]
+      .map(([v,label])=>'<option value="'+v+'"'+(prefs.view===v?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+    '<small>'+tr('Bei einem neuen Projekt öffnet sich einmal ein Terminal, damit du dem Ordner vertrauen kannst. Verfügbare Modelle hängen vom Abo ab.')+'</small>'+
     (data.claude===false?'<p class="gold">'+tr('Claude Code wurde nicht gefunden')+'. <code>node cli.mjs doctor</code></p>':paths.length?'':'<p class="gold">'+tr('Keine Projektordner gefunden. Lege den Ordner mit AGENT_SUPERVISOR_PROJECTS fest und starte die App neu.')+'</p>')+
-    btn('launch','play',tr('Session öffnen'),'primary wide',paths.length&&data.claude!==false?'':'disabled')+'</div>')
+    btn('launch','play',tr('Session öffnen'),'primary wide',paths.length&&data.claude!==false?'':'disabled')+
+    (data.claude!==false?btn('paused','square-terminal',tr('Pausierte Sessions'),'wide'):'')+'</div>')
+}
+async function pausedList(){
+  show(tr('Pausierte Sessions'),'<p id="paused" role="status">'+tr('Wird geladen …')+'</p>')
+  const box=$('#paused')
+  const {sessions}=await api('/paused',{})
+  if(box!==$('#paused'))return
+  box.outerHTML=(sessions.length?sessions.map(s=>btn('resume','play','<span class="grow"><b>'+esc(prefs.names?.[s.id]||s.name)+'</b><small>'+esc(s.cwd.split(/[\\/]/).at(-1))+' · '+new Date(s.started).toLocaleDateString(lang==='en'?'en-GB':'de-DE')+'</small></span>','pick','data-s="'+s.id+'"')).join(''):'<p>'+tr('Keine pausierten Sessions')+'</p>')+
+    '<p class="hint">'+tr('Claude pausiert Sessions ohne Fenster nach etwa einer Stunde ohne Arbeit und beim Neustart des Computers. Der Verlauf bleibt erhalten.')+'</p>'
+}
+async function resumeSession(b){
+  dialog.querySelectorAll('button').forEach(x=>x.disabled=true)
+  try{
+    const {id}=await api('/resume',{session:b.dataset.s})
+    autoChat=starting=id
+    prefs.hidden=prefs.hidden.filter(x=>x.key!==id)
+    dialog.close()
+    saveView()
+    notify(tr('Session wird fortgesetzt.'))
+    await refresh()
+  }catch(e){
+    dialog.querySelectorAll('button').forEach(x=>x.disabled=false)
+    notify(esc(e.message))
+  }
+}
+async function attachSession(id){
+  await api('/attach',{session:id})
+  notify(tr('Terminal geöffnet. Du kannst das Fenster jederzeit schließen, Claude läuft weiter.'))
 }
 async function launchSession(b){
-  const cwd=$('#folder').value,alias=$('#alias').value.trim(),interview=$('#interview').checked,model=$('#model').value,tabs=!!$('#tabs')?.checked
+  const cwd=$('#folder').value,alias=$('#alias').value.trim(),interview=$('#interview').checked,model=$('#model').value,view=$('#view').value
   b.disabled=true
-  const {id}=await api('/launch',{cwd,model,interview,tabs})
+  prefs.view=view
+  const {id,trust}=await api('/launch',{cwd,model,interview,view})
   starting=id
   autoChat=id
   prefs.interview=interview
@@ -164,7 +195,7 @@ async function launchSession(b){
   filter=$('#search input').value=''
   dialog.close()
   saveView()
-  notify(tr('Claude startet. Bei neuen Projekten bitte das Terminal prüfen.'))
+  notify(trust?tr('Bestätige einmal im Terminal, dass du dem Ordner vertraust. Weitere Sessions starten dort ohne Fenster.'):view==='background'?tr('Claude startet ohne Fenster.'):tr('Claude startet. Bei neuen Projekten bitte das Terminal prüfen.'))
   setTimeout(()=>{if(starting===id){autoChat=starting=null;notify(tr('Bitte die neue Session im Terminal prüfen.'))}},25000)
 }
 function customAgent(){
@@ -229,7 +260,7 @@ function questions(a,s){
   const ask=a.ask
   if(!ask?.interview){
     if(ask)return put('#question',btn('permission','shield-check',tr('Freigabe prüfen'),'wide'))
-    if(a.waitingQuestion||a.state==='waiting')return put('#question','<div class="handoff"><b class="gold">'+esc(a.waitingQuestion||tr('Claude wartet auf deine Eingabe.'))+'</b><p>'+tr('Die Eingabe ist schon in Claude geöffnet. Eine normale Nachricht beantwortet sie nicht.')+'</p>'+(remoteLink(s,tr('In Claude beantworten'))||'<small>'+tr('Bitte im Terminal dieser Session antworten.')+'</small>')+'</div>')
+    if(a.waitingQuestion||a.state==='waiting')return put('#question','<div class="handoff"><b class="gold">'+esc(a.waitingQuestion||tr('Claude wartet auf deine Eingabe.'))+'</b><p>'+tr('Die Eingabe ist schon in Claude geöffnet. Eine normale Nachricht beantwortet sie nicht.')+'</p>'+(attachButton(s,'wide',tr('Im Terminal beantworten'))+remoteLink(s,tr('In Claude beantworten'))||'<small>'+tr('Bitte im Terminal dieser Session antworten.')+'</small>')+'</div>')
     return put('#question','')
   }
   if(box.dataset.resolved===ask.id||box.dataset.ask===ask.id&&box.children.length)return
@@ -238,7 +269,7 @@ function questions(a,s){
   const fields=list.map((q,i)=>'<fieldset><legend>'+esc(q.question)+'</legend>'+
     q.options.map((o,j)=>'<label class="choiceRow"><input type="'+(q.multiSelect?'checkbox':'radio')+'" name="q'+i+'" value="'+esc(o.label)+'"><b>'+String.fromCharCode(65+j)+'</b><span>'+esc(o.label)+'<small>'+esc(o.description)+'</small>'+(o.preview?'<pre>'+esc(o.preview)+'</pre>':'')+'</span></label>').join('')+
     '<input aria-label="'+tr('Eigene Antwort')+' '+(i+1)+'" type="text" maxlength="1800" placeholder="'+tr('Oder eigene Antwort …')+'"></fieldset>').join('')
-  put('#question','<div class="inlineQuestion"><small>'+tr('Claude fragt')+(ask.expires?' · '+tr('bis')+' '+time(ask.expires)+' '+tr('Uhr, danach im Terminal'):'')+'</small>'+fields+btn('answer','send',tr('Auswahl senden'),'primary wide')+(!sim?btn('terminal','terminal',tr('Im Terminal beantworten'),'link'):'')+'</div>')
+  put('#question','<div class="inlineQuestion"><small>'+tr('Claude fragt')+(ask.expires?' · '+tr('bis')+' '+time(ask.expires)+' '+tr('Uhr, danach im Terminal'):'')+'</small>'+fields+btn('answer','send',tr('Auswahl senden'),'primary wide')+(s.background?attachButton(s,'link',tr('Im Terminal beantworten')):!sim?btn('terminal','terminal',tr('Im Terminal beantworten'),'link'):'')+'</div>')
 }
 async function answerQuestion(b){
   const box=$('#question'),ask=box.dataset.ask
@@ -303,6 +334,9 @@ async function workspaceAction(b){
   }
   if(act==='new'||act==='projectStart')return launcherForm(item?.cwd)
   if(act==='launch')return launchSession(b)
+  if(act==='paused')return pausedList()
+  if(act==='resume')return resumeSession(b)
+  if(act==='attach')return attachSession(s)
   if(act==='custom')return customAgent()
   if(act==='quickChat')return openChat(item,item.agents.find(x=>x.id===a))
   if(act==='mainChat')return openChat(current,current.agents[0])

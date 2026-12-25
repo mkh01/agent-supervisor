@@ -13,7 +13,8 @@ import i18n from './public/i18n.js'
 import {checkSpawn} from './suggestions.mjs'
 import {claudeCli,projectFolders,hasMod,sharedDir,port} from './paths.mjs'
 import {openTerminal} from './terminal.mjs'
-import {launchArgs,canExit,interviewAnswers,interviewPrompt,withoutInterview} from './launch.mjs'
+import {claudeRun,startBackground,resumeBackground,pausedSessions} from './background.mjs'
+import {launchArgs,terminalArgs,canExit,interviewAnswers,interviewPrompt,withoutInterview} from './launch.mjs'
 import {fileURLToPath} from 'node:url'
 
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
@@ -39,15 +40,31 @@ const wt=fs.lstatSync(wtPath,{throwIfNoEntry:false})?wtPath:null
 const launches=new Map()
 const windows=process.platform==='win32'
 let lastLaunch=0
-function launch(body,res){
+async function launch(body,res){
   const cli=claudeCli()
   if(!projectFolders().includes(body.cwd)||!fs.existsSync(cli)||Date.now()-lastLaunch<1600)return reply(res,{error:'Start nicht verfügbar. Bitte Projekt prüfen oder kurz warten.'},409)
   lastLaunch=Date.now()
   const sid=randomUUID()
-  const [file,args]=launchArgs(body,sid,cli,wt,hasMod(body.cwd))
+  const configured=hasMod(body.cwd)
+  let trust
+  if(body.view==='background'){
+    const started=await startBackground(...launchArgs(body,sid,cli,wt,configured),body.cwd)
+    if(started.error)return reply(res,{error:started.error},500)
+    if(started.id){
+      launches.set(started.id,{model:body.model||'',interview:body.interview===true})
+      refresh()
+      return reply(res,{id:started.id})
+    }
+    // Das Vertrauen in einen Ordner bestätigt nur der Nutzer, einmalig im Terminal.
+    trust=true
+  }
+  const [file,args]=launchArgs({...body,view:trust?'tabs':body.view},sid,cli,wt,configured)
   launches.set(sid,{model:body.model||'',interview:body.interview===true})
-  const finish=err=>err?reply(res,{error:windows?'Start fehlgeschlagen. Prüfe Windows Terminal oder wähle ein einzelnes Fenster.':'Start fehlgeschlagen. Es konnte kein Terminal geöffnet werden. Nutze claude-supervised.sh im Projektordner.'},500):reply(res,{id:sid})
-  if(!windows)return openTerminal(body.cwd,file,args,sid,finish)
+  openWindow(body.cwd,cli,file,args,sid,res,{id:sid,trust})
+}
+function openWindow(cwd,cli,file,args,sid,res,result){
+  const finish=err=>err?reply(res,{error:windows?'Start fehlgeschlagen. Prüfe Windows Terminal oder wähle ein einzelnes Fenster.':'Start fehlgeschlagen. Es konnte kein Terminal geöffnet werden. Nutze claude-supervised.sh im Projektordner.'},500):reply(res,result)
+  if(!windows)return openTerminal(cwd,file,args,sid,finish)
   if(file===wt){
     const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe')
     return execFile(shell,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; $items=ConvertFrom-Json $env:AS_WT_ARGS; & $env:AS_WT @items; exit $LASTEXITCODE"],{
@@ -56,8 +73,27 @@ function launch(body,res){
   }
   const ps=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe')
   execFile(ps,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; Start-Process -FilePath $env:AS_CLI -WorkingDirectory $env:AS_PROJECT -ArgumentList $env:AS_ARGS"],{
-    env:{...process.env,AS_CLI:cli,AS_PROJECT:body.cwd,AS_ARGS:args.map(a=>'"'+a+'"').join(' ')},windowsHide:true,timeout:10000
+    env:{...process.env,AS_CLI:cli,AS_PROJECT:cwd,AS_ARGS:args.map(a=>'"'+a+'"').join(' ')},windowsHide:true,timeout:10000
   },finish)
+}
+// Öffnet eine Session ohne Fenster im Terminal. Das Fenster darf jederzeit wieder zu.
+function attach(body,res){
+  const s=sessions.find(x=>x.id===body.session)
+  if(!s?.background)return reply(res,{error:'Session beendet.'},404)
+  links.get(s.id)?.finish?.('terminal')
+  const cli=claudeCli()
+  openWindow(s.cwd,cli,...terminalArgs(s.cwd,cli,['attach',s.job],wt),s.id,res,{ok:true})
+}
+async function paused(){
+  const {code,out}=await claudeRun(claudeCli(),['agents','--json','--all'])
+  return code===0?pausedSessions(out,projectFolders()):[]
+}
+async function resume(body,res){
+  const s=(await paused()).find(x=>x.id===body.session)
+  if(!s)return reply(res,{error:'Session nicht mehr verfügbar.'},404)
+  const started=await resumeBackground(claudeCli(),s)
+  refresh()
+  reply(res,started,started.id?200:500)
 }
 let sessions=[],lastView=0
 let {limits=[],taken=0}=read('runtime/limits.json')||{}
@@ -89,27 +125,52 @@ function reply(res,data,status=200){
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'})
   res.end(JSON.stringify(data))
 }
+// Ohne offenes Dashboard geht eine Rückfrage an Claude, damit sie dort oder am Handy beantwortet werden kann.
+const dashboardOpen=()=>Date.now()-Math.max(lastView,...[...interviewTabs.values()].map(t=>t.at))<75000
 function bridge(body,res){
   const {session,agents,turns,ask,results}=body
   if(!/^[a-f0-9-]{36}$/i.test(session))return reply(res,{},400)
   const link=links.get(session)||{}
   links.set(session,link)
   if(ask){
+    const s=sessions.find(x=>x.id===session)
+    // Neue Mods fragen alle 20 Sekunden mit derselben Kennung nach, weil Claude längere Anfragen abbricht.
+    if(link.ask?.id===ask.id&&link.hold)return link.hold(res)
+    if(link.late?.id===ask.id)return reply(res,{proof,answer:link.late.answer})
+    const open=!!s?.background&&body.repeat===true
     const inBackground=ask.interview&&[...interviewTabs.values()].some(t=>Date.now()-t.at<75000&&t.ids.has(session))
-    if((!inBackground&&Date.now()-(watched.get(session)||0)>4500)||link.ask||ask.input.length>16000)return reply(res,{proof})
-    ask.expires=Date.now()+(ask.interview?180000:35000)
+    if((!(open?dashboardOpen():inBackground)&&Date.now()-(watched.get(session)||0)>4500)||link.ask||ask.input.length>16000)return reply(res,{proof})
+    if(!open)ask.expires=Date.now()+(ask.interview?180000:35000)
     link.ask=ask
+    let pending,wait
     const finish=answer=>{
       if(link.ask!==ask)return
       clearTimeout(timer)
+      clearTimeout(wait)
       link.ask=null
       link.finish=null
-      reply(res,{proof,answer})
+      link.hold=null
+      const current=pending
+      pending=null
+      if(current)reply(current,{proof,answer})
+      else link.late={id:ask.id,answer}
+    }
+    const hold=res=>{
+      clearTimeout(wait)
+      pending=res
+      res.on('close',()=>{if(pending===res){pending=null;finish('terminal')}})
+      if(body.repeat!==true)return
+      wait=setTimeout(()=>{
+        if(open&&!dashboardOpen())return finish('terminal')
+        pending=null
+        reply(res,{proof,answer:'wait'})
+        wait=setTimeout(()=>finish('terminal'),5000)
+      },20000)
     }
     link.finish=finish
-    const timer=setTimeout(()=>finish('terminal'),ask.expires-Date.now())
-    res.on('close',()=>finish('terminal'))
-    return
+    link.hold=hold
+    const timer=open?null:setTimeout(()=>finish('terminal'),ask.expires-Date.now())
+    return hold(res)
   }
   if(!Array.isArray(agents))return reply(res,{},400)
   Object.assign(link,{time:Date.now(),agents,turns,peerSend:body.peerSend===true,spawnCapable:body.spawnCapable===true,controls:body.controls,cancelAsk:body.cancelAsk===true})
@@ -177,6 +238,12 @@ function control(body,res){
     if(reason)return error(reason)
   }else if(kind==='exit'){
     if(agent!=='main'||!canExit(s,link))return error('Schließen nur bei inaktiver Session mit aktuellem Mod möglich.')
+    // /exit beendet eine Session ohne Fenster nicht. Das kann nur `claude stop`.
+    if(s.background)return claudeRun(claudeCli(),['stop',s.job]).then(r=>{
+      if(r.code)return error('Claude konnte die Session nicht beenden.')
+      refresh()
+      reply(res,{ok:true})
+    })
   }else if(kind==='stop'){
     if(!turn||turn!==link.turns?.[agent]||body.closing&&link.ask?.id!==body.ask)return error('Runde oder Rückfrage hat sich geändert. Bitte erneut prüfen.')
   }else if(kind!=='message'||typeof text!=='string'||!text.trim()||text.length>2500)return error('Ungültige Nachricht.')
@@ -263,7 +330,10 @@ const server=http.createServer(async(req,res)=>{
         return reply(res,result)
       }catch(e){return reply(res,{error:e.message},409)}
     }
-    if(url==='/launch')return launch(body,res)
+    if(url==='/launch')return await launch(body,res)
+    if(url==='/attach')return attach(body,res)
+    if(url==='/paused')return reply(res,{sessions:await paused()})
+    if(url==='/resume')return await resume(body,res)
     if(url==='/inbox'){
       const s=sessions.find(x=>x.id===body.session)
       if(!s)return reply(res,{error:'Session beendet.'},404)

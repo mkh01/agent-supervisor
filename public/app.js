@@ -182,14 +182,13 @@ function timing(a,expanded=false){
   const done=['done','stopped','failed','unknown'].includes(a.state)
   const end=done?a.last:data.now,ms=end-x.start
   const pct=Math.min(100,Math.round(100*x.ms/Math.max(ms,1)))
-  const budget=x.budget?tr('Vorgabe · ca.')+' '+x.budget.minutes+' min '+(x.budget.device?tr('Gerätezeit'):''):''
-  const stalls=a.trail.filter(t=>t.detail?.includes('Pause ')&&t.detail?.includes('DASH-Messung'))
-  const tip=stalls.length>=2?tr('Vor der nächsten DASH-Messung den Abruf des Manifests und der ersten Segmente bestätigen. Erst dann den Messzeitraum starten.'):x.pauses>=3?tr('Vor langen Pausen das Startsignal prüfen. Bei ausbleibendem Fortschritt einen Zwischenstand melden.'):''
+  const budget=x.budget?tr('Vorgabe · ca.')+' '+x.budget.minutes+' min':''
+  const tip=x.pauses>=3?tr('Vor langen Pausen das Startsignal prüfen. Bei ausbleibendem Fortschritt einen Zwischenstand melden.'):''
   return `<section class="timing"><div class="row"><b>${duration(ms)}</b><span class="grow"></span><small>${time(x.start)} – ${done?time(end):tr('jetzt')}</small></div>
     ${budget?'<small>'+budget+'</small>':''}
     <div class="track"><i style="width:${pct}%"></i></div><div class="row"><small>${tr('In Werkzeugaufrufen')}</small><span class="grow"></span><b>${duration(x.ms)}</b></div>
     <p>${x.count} ${tr('Aktionen')} · ${x.errors} ${tr('Tool-Fehler<br>')}${x.slow} ${tr('Aufrufe ab 1 min')} · ${x.pauses} ${tr('mit Pause')}</p>
-    ${expanded?'<small>'+tr('Zeit zwischen Aufruf und Ergebnis, Überschneidungen einmal gezählt. Enthält Messungen und Wartezeiten. Die Gerätezeit wird separat vom Agenten gemeldet. Ein erfolgreicher Werkzeugaufruf sagt nichts über das Testergebnis aus.')+'</small>':btn('time','timer',tr('Laufzeit aufschlüsseln'),'link')}
+    ${expanded?'<small>'+tr('Zeit zwischen Aufruf und Ergebnis, Überschneidungen einmal gezählt. Enthält Wartezeiten. Ein erfolgreicher Werkzeugaufruf sagt nichts über das Testergebnis aus.')+'</small>':btn('time','timer',tr('Laufzeit aufschlüsseln'),'link')}
     </section>${tip?'<p class="tip"><b>'+tr('Empfehlung')+'</b><br>'+tip+'</p>':''}`
 }
 function inspector(a){
@@ -255,13 +254,13 @@ function show(name,content){
 }
 function help(){
   show(tr('Session verbinden'),`<h4>${tr('Claude starten')}</h4>
-  <p>${tr('Wähle einen Projektordner, ein Modell und bei Bedarf den Interviewmodus. Neue Sessions öffnen sich in einem Terminal, unter Windows Terminal als Tabs. Bereits laufende Fenster bleiben erhalten.')}</p>
+  <p>${tr('Wähle einen Projektordner, ein Modell und bei Bedarf den Interviewmodus. Neue Sessions laufen ohne Fenster. Bei Bedarf öffnest du sie über „Session verwalten“ im Terminal.')}</p>
   <p>${tr('Bei älteren Sessions den Mod bei freier Eingabe mit <code>/reload-plugins</code> aktualisieren. Schon offene Fragen dort abschließen, wo Claude sie gestellt hat. Neue Auswahlfragen erscheinen bei geöffneter Live-Ansicht für bis zu drei Minuten im Chat.')}</p>
   <h4>${tr('Weitere Ordner')}</h4><p>${tr('Für eine steuerbare Session außerhalb des Entwicklungsordners diesen Befehl im Terminal im Projektordner ausführen (unter Windows in PowerShell).')}</p>
   <div class="code"><code id="cmd">${esc(launcher)}</code>${square('copy','copy',tr('Befehl kopieren'))}</div>
   <p>${tr('Der Starter lädt den lokalen Mod für diese Session. Nachrichten und Subagenten können regulären Claude-Verbrauch auslösen.')}</p>
   <h4>${tr('Lokale Erkennung')}</h4><p>${tr('Die Ansicht prüft laufende Prozesse und Claude-Protokolle. Bei Subagenten ohne Mod bedeutet „Aktiv“ ein Signal innerhalb von zwei Minuten. „Unklar“ bedeutet, dass ein Abschlusssignal fehlt.')}</p>
-  <p>${tr('Warnungen erscheinen bei drei Fehlern oder fünf gleichen Aktionen in fünf Minuten, drei Minuten ohne Signal, 45 Minuten Laufzeit und offenen Eingaben. Freigaben wechseln nach 35 Sekunden zurück ins Terminal.')}</p>
+  <p>${tr('Warnungen erscheinen bei drei Fehlern oder fünf gleichen Aktionen in fünf Minuten, drei Minuten ohne Signal, 45 Minuten Laufzeit und offenen Eingaben. Freigaben wechseln bei Sessions im Terminal nach 35 Sekunden dorthin zurück. Ohne Fenster bleiben sie im Dashboard, solange es geöffnet ist.')}</p>
   <small>${tr('Lokaler Monitor · 127.0.0.1 · Die optionalen Assistenten nutzen nach dem Start Anthropic oder OpenAI.')}</small>`)
 }
 function metricDialog(act){
@@ -389,7 +388,7 @@ async function handle(b){
   if(act?.startsWith('advisor'))return advisorAction(b)
   if(act==='composeAnswers')return composeAnswers()
   if(['inbox','inboxFilter','readAll','readOne','replyChat','backInbox'].includes(act))return inboxAction(b)
-  if(['stopOnly','hide','folderMenu','fold','rename','saveName','confirmExit','exit','projectStart','new','launch','custom','quickChat','mainChat','expand','option','answer','terminal'].includes(act))return workspaceAction(b)
+  if(['stopOnly','hide','folderMenu','fold','rename','saveName','confirmExit','exit','projectStart','new','launch','paused','resume','attach','custom','quickChat','mainChat','expand','option','answer','terminal'].includes(act))return workspaceAction(b)
   if(act==='hidden')return restoreDialog()
   if(['restore','restoreAll','hideOne','hideProject'].includes(act)){
     const v=view()

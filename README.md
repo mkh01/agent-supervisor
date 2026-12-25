@@ -4,7 +4,7 @@ A local dashboard for watching and steering several Claude Code sessions and the
 
 ![Agent Supervisor showing simulated demo sessions](docs/screenshot.png)
 
-Runs on Windows. **Ubuntu and macOS support is experimental**: see [platform status](#platform-status). The interface is available in English and German.
+Runs on Windows and Ubuntu. **macOS support is experimental**: see [platform status](#platform-status). The interface is available in English and German.
 
 > Independent community project. Not affiliated with, endorsed by or supported by Anthropic or OpenAI.
 
@@ -44,6 +44,15 @@ On Windows you can also double-click `start.cmd` and `stop.cmd`.
 
 To connect a session, start it from the dashboard with **Start Claude**, or run `claude-supervised.cmd` (Windows) or `claude-supervised.sh` (macOS, Linux) from your project folder. Sessions started another way are shown for observation only.
 
+### Sessions without terminal windows
+
+New sessions run without a window by default, using Claude Code's own background sessions. You chat, answer questions and approve actions in the dashboard. **Manage session → Open in terminal** opens a terminal when you want one, and you can close that window at any time.
+
+- The first session in a new project opens a terminal once so that you can trust the folder.
+- Claude pauses these sessions after about an hour without work and when the computer restarts. Continue them with **Start Claude → Paused sessions**.
+- Without a window, Claude edits files directly in the project folder, just as in a terminal.
+- Prefer terminals? Choose a tab or a separate window under **Display** when you start a session.
+
 ## Configuration
 
 The interface starts in German for German browsers and in English for all others. Use the **DE/EN** button at the top to switch. The assistants and new interview sessions reply in the selected language.
@@ -61,7 +70,7 @@ The other settings are optional environment variables. Restart the dashboard aft
 | System | Status |
 | --- | --- |
 | Windows 11 | Main development platform |
-| Ubuntu | Experimental. Not yet used with real Claude sessions |
+| Ubuntu | Tested by the author with real Claude sessions in a terminal. Sessions without a window are new |
 | macOS | Experimental. The author has no Mac |
 
 The automated tests are set up to run on all three systems. They use stand-ins for Claude Code and the terminal window. On macOS, the first session you start may ask for permission to control Terminal. Please [report](https://github.com/mkh01/agent-supervisor/issues) what works and what does not, and include the output of `npm run doctor`. Remove private paths first.

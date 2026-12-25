@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import {scan,detect,stats} from './monitor.mjs'
 import {demo} from './demo.mjs'
 import {canExit,interviewAnswers,launchArgs} from './launch.mjs'
+import {jobId,pausedSessions} from './background.mjs'
 import {activity} from './monitor.mjs'
 import {parseInterview} from './interview.mjs'
 import order from './public/order.js'
@@ -30,7 +31,7 @@ test('Aktive Unterzweige bleiben zusammen, auch bei unvollständigen Elterndaten
 })
 
 test('Drei unabhängige Fragen im Abschlussbericht sind keine drei Antwortoptionen',()=>{
-  const text='**Status:** Done.\n**What I need from you:** Three decisions.\n1. May I deploy the fix? I recommend yes.\n2. Should the slideshow end? I recommend yes.\n3. Should Android ask first? I recommend yes.\n\n**Next step:** Tests.'
+  const text='**Status:** Done.\n**What I need from you:** Three decisions.\n1. May I deploy the fix? I recommend yes.\n2. Should the menu stay open? I recommend yes.\n3. Should the app ask first? I recommend yes.\n\n**Next step:** Tests.'
   const t={messages:[{ts:42,text}],done:true}
   const a=activity(t,'idle',true)
   assert.equal(a.choice,false)
@@ -173,7 +174,19 @@ test('Gemeinsames Terminal, Modellwahl und optionaler Interviewmodus',()=>{
   assert.equal(args[args.indexOf('--model')+1],'haiku')
   assert.match(args.at(-1),/Interviewmodus/)
   assert.throws(()=>launchArgs({...body,model:'--help'},'id','cli','wt',true))
-  assert.deepEqual(launchArgs({tabs:false},'id','cli','wt',true),['cli',['--session-id','id']])
+  assert.deepEqual(launchArgs({view:'window'},'id','cli','wt',true),['cli',['--session-id','id']])
+})
+test('Session ohne Fenster: Startbefehl, Kennung und pausierte Sessions',()=>{
+  const [file,args]=launchArgs({view:'background',model:'opus'},'id','cli','wt',false)
+  assert.equal(file,'cli')
+  assert.equal(args[0],'--bg')
+  assert.equal(JSON.parse(args[args.indexOf('--settings')+1]).worktree.bgIsolation,'none')
+  assert.ok(args.includes('--plugin-dir')&&!args.includes('--session-id'))
+  assert.equal(jobId('Starting background service…\nbackgrounded · 224001e5 (idle)\n'),'224001e5')
+  assert.equal(jobId('Workspace not trusted.'),undefined)
+  const s={kind:'background',cwd:process.cwd(),sessionId:'12345678-1234-1234-1234-123456789012',id:'12345678',name:'Demo',startedAt:1}
+  const list=pausedSessions(JSON.stringify([s,{...s,pid:5},{...s,kind:'interactive'},{...s,cwd:process.cwd()+'-fremd'}]),[process.cwd()])
+  assert.deepEqual(list,[{id:s.sessionId,job:s.id,cwd:s.cwd,name:'Demo',started:1}])
 })
 test('Interview-Antworten nur bei passender Frage und expliziter Auswahl',async()=>{
   const events={}
@@ -308,6 +321,12 @@ test('Mod mit nachgebildeter Claude-Schnittstelle, Freigabe, Rückfall, Agentenn
   assert.equal((await ask()).decision.behavior,'deny')
   answer='allow'
   assert.equal((await ask()).decision.behavior,'allow')
+  const asked=[],fetch=$.http.fetch
+  $.http.fetch=async(url,o)=>{asked.push(JSON.parse(o.body).ask.id);return {ok:true,text:JSON.stringify({proof:'pass',answer:asked.length<3?'wait':'deny'})}}
+  assert.equal((await ask()).decision.behavior,'deny')
+  assert.equal(new Set(asked).size,1)
+  assert.equal(asked.length,3)
+  $.http.fetch=fetch
   assert.deepEqual(await run('classic.PermissionRequest',{tool_name:'AskUserQuestion'}),{})
   await run('turn.start',{agentId:'sub1',turnId:'one'})
   $.prompt={submit:async p=>{calls.push(p);return {}}}

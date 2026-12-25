@@ -1,6 +1,6 @@
 {
   "name": "agent-supervisor",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Local dashboard for watching and steering Claude Code sessions and subagents",
   "author": "Mahmoud Khawatmi",

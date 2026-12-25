@@ -1,4 +1,5 @@
 import path from 'node:path'
+import {backgroundArgs} from './background.mjs'
 
 const interviewMode='Interviewmodus. Antworte kurz auf Deutsch. Stelle bei Bedarf genau eine Entscheidungsfrage pro Runde im normalen Chat. Schreibe 2 bis 4 konkrete Optionen auf eigenen Zeilen mit A) B) C) und kennzeichne eine Empfehlung mit kurzem Grund. Warte auf die Antwort. Nutze dafuer weder Browser noch AskUserQuestion. Bei Abschluss zuerst Ergebnis und offene Punkte in maximal drei Stichpunkten nennen. Keine unnoetige Rueckfrage.'
 const german=interviewMode+' Bei mehreren unabhängigen Entscheidungen stelle die Fragen nacheinander. Nur echte Alternativen zur selben Frage bekommen Auswahlbuchstaben. Trenne deine Empfehlung von der Frage. Nummeriere keine Empfehlungen als Antwortoptionen.'
@@ -8,11 +9,15 @@ export const withoutInterview=text=>[german,english,interviewMode].reduce((t,p)=
 export function launchArgs(body,sid,cli,wt,configured){
   const model=body.model||''
   if(!['','sonnet','opus','haiku','fable'].includes(model))throw Error('Modell nicht verfügbar')
-  const args=['--session-id',sid]
+  const args=[]
   if(model)args.push('--model',model)
   if(body.interview===true)args.push('--append-system-prompt',interviewPrompt(body.lang))
   if(!configured)args.push('--plugin-dir',path.resolve('mod'))
-  if(wt&&body.tabs!==false)return [wt,['-w','AgentSupervisor','new-tab','-d',body.cwd,'--title','Claude · '+path.basename(body.cwd),cli,...args]]
+  if(body.view==='background')return [cli,backgroundArgs(args)]
+  return terminalArgs(body.cwd,cli,['--session-id',sid,...args],body.view==='window'?null:wt)
+}
+export function terminalArgs(cwd,cli,args,wt){
+  if(wt)return [wt,['-w','AgentSupervisor','new-tab','-d',cwd,'--title','Claude · '+path.basename(cwd),cli,...args]]
   return [cli,args]
 }
 export function canExit(s,link){

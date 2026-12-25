@@ -44,6 +44,14 @@ async function request($:EngineInterface, body:object){
   return data
 }
 
+// Claude bricht HTTP-Anfragen nach 30 Sekunden ab. Der Server antwortet vorher mit 'wait'.
+async function decide($:EngineInterface,ask:object){
+  for(;;){
+    const {answer}=await request($,{ask,repeat:true})
+    if(answer!=='wait')return answer
+  }
+}
+
 async function pulse($:EngineInterface){
   if(busy||!key||!proof)return
   busy=true
@@ -125,7 +133,7 @@ export const register:Register=on=>{
       const input=JSON.stringify({questions:e.questions})
       if(input.length>16000)return previous
       const ask={id:crypto.randomUUID(),agent:'main',name:'AskUserQuestion',input,interview:true}
-      const {answer}=await request($,{ask})
+      const answer=await decide($,ask)
       if(answer==='cancel')return {...previous,deny:'Die Frage wurde beim Schließen der Session abgebrochen. (The question was cancelled because the session is closing.)'}
       if(Array.isArray(answer)&&answer.length===e.questions.length&&answer.every(x=>typeof x==='string'&&x.trim()&&x.length<=2000)){
         const answers=Object.fromEntries(e.questions.map((q,i)=>[q.question,answer[i]]))
@@ -141,7 +149,7 @@ export const register:Register=on=>{
     if(input.length>16000)return original
     try{
       const ask={id:crypto.randomUUID(),agent:e.agent_id??'main',name:e.tool_name,input}
-      const {answer}=await request($,{ask})
+      const answer=await decide($,ask)
       if(answer==='allow')return {...original,decision:{behavior:'allow'}}
       if(answer==='deny')return {...original,decision:{behavior:'deny',message:'Im Agent Supervisor abgelehnt. (Denied in Agent Supervisor.)'}}
     }catch{}

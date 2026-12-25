@@ -40,10 +40,9 @@ function description(block){
   const wait=command.match(/(?:^|[;\n&]\s*)\s*(?:sleep|Start-Sleep(?: -Seconds)?)\s+(\d+)\b/i)
   const tags=[]
   if(wait)tags.push('Pause '+wait[1]+' s angefordert')
-  if(/\bdash\.(sh|txt)\b/i.test(command))tags.push('DASH-Messung')
-  if(/\b(?:adb|ios_setup|phones)\b|\bD '(tap|shot|swipe) /.test(command))tags.push('Gerätetest')
+  if(/\badb\b/.test(command))tags.push('Gerätetest')
   if(/\bffmpeg\b|\bffprobe\b/.test(command))tags.push('Medienanalyse')
-  if(/\b(?:npm test|node --test|pytest|check_docs_commands)\b/.test(command))tags.push('Tests prüfen')
+  if(/\b(?:npm test|node --test|pytest)\b/.test(command))tags.push('Tests prüfen')
   if(/\bgit push\b/.test(command))tags.push('Git Push')
   else if(/\bgit (diff|status|log)\b/.test(command))tags.push('Git-Stand prüfen')
   if(/\b(?:logcat|grep|tail)\b/.test(command))tags.push('Ausgabe prüfen')
@@ -86,8 +85,8 @@ function record(t,r){
   t.last = ts
   if(!t.budget&&r.type==='user'&&t.actions.length===0){
     const text=typeof m.content==='string'?m.content:m.content?.find?.(c=>c.type==='text')?.text
-    const budget=text?.match(/(?:time budget|zeitbudget)\s*[:=]\s*(?:about |ca\. |etwa )?(\d{1,4})\s*(?:min\b|minuten|minutes)( of device time)?/i)
-    if(budget)t.budget={minutes:+budget[1],device:!!budget[2]}
+    const budget=text?.match(/(?:time budget|zeitbudget)\s*[:=]\s*(?:about |ca\. |etwa )?(\d{1,4})\s*(?:min\b|minuten|minutes)/i)
+    if(budget)t.budget={minutes:+budget[1]}
   }
   if(r.type==='assistant' && m.model!=='<synthetic>'){
     t.model=m.model || t.model
@@ -256,9 +255,10 @@ export function discover(links){
     const git=fs.existsSync(path.join(s.cwd,'.git'))
     const running=agents[0].state==='busy'&&!main.done&&main.turn
     const ideas=running&&online&&link.spawnCapable&&agents[0].turn?suggest(main.prompt,agents,main.turn):[]
-    const derived=s.nameSource==='derived'||!s.name
+    const background=s.kind==='bg'&&/^[0-9a-f]{8}$/.test(s.jobId)
+    const derived=s.nameSource==='derived'||!s.name||background&&s.name===s.jobId
     const title=derived?main.first||'Neue Session · '+new Date(s.startedAt).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):safe(s.name)
-    sessions.push({id,pid:s.pid,project:path.basename(s.cwd),cwd:s.cwd,title,agents,online:!!online,
+    sessions.push({id,pid:s.pid,project:path.basename(s.cwd),cwd:s.cwd,title,agents,online:!!online,...(background?{background,job:s.jobId}:{}),
       remote,git,ideas,ideaKey:main.turn,canSpawn:!!(online&&link.spawnCapable&&agents[0].turn),
       alerts:agents.flatMap(a=>detect(a,now)),started:s.startedAt})
   }

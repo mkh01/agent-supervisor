@@ -68,7 +68,7 @@ test('Neuer Nutzer: Start, Diagnose, Session und Stopp',{timeout:60000},async t=
   if(!windows){
     // Stand-ins for Claude Code and the terminal check the full launch path.
     const script=(name,text)=>{const f=path.join(bin,name);fs.writeFileSync(f,'#!/bin/sh\n'+text+'\n',{mode:0o755});return f}
-    const claude=script('claude','case "$1" in --version) echo "2.1.358 (Claude Code)";; auth) echo \'{"loggedIn":true}\';; *) { pwd -P; printf "%s\\n" "key:${#SUPERVISOR_KEY}" "$@"; } > "'+record+'";; esac')
+    const claude=script('claude','case "$1" in --version) echo "2.1.358 (Claude Code)";; --bg) echo "Workspace not trusted." >&2; exit 1;; auth) echo \'{"loggedIn":true}\';; *) { pwd -P; printf "%s\\n" "key:${#SUPERVISOR_KEY}" "$@"; } > "'+record+'";; esac')
     script(process.platform==='darwin'?'osascript':'gnome-terminal','for last; do :; done\ncase "$last" in "/bin/sh "*) eval "$last";; *) /bin/sh "$last";; esac')
     const more={AGENT_SUPERVISOR_CLAUDE:claude,PATH:bin+':'+process.env.PATH}
     assert.equal((await cli(['stop'])).code,0)
@@ -84,6 +84,10 @@ test('Neuer Nutzer: Start, Diagnose, Session und Stopp',{timeout:60000},async t=
     assert.match(lines,/Interview mode\./)
     assert.ok(lines.includes('--plugin-dir\n'+path.join(app,'mod')))
     assert.ok(!fs.readdirSync(path.join(app,'runtime')).some(f=>f.startsWith('launch-')))
+    // Untrusted folders open a terminal once instead of a windowless session.
+    await new Promise(r=>setTimeout(r,1700))
+    assert.equal((await (await api('/launch',{cwd:demo,view:'background'})).json()).trust,true)
+    await new Promise(r=>setTimeout(r,500))
     assert.equal((await cli(['claude','--resume'],more)).code,0)
     assert.equal(fs.readFileSync(record,'utf8'),[demo,'key:64','--plugin-dir',path.join(app,'mod'),'--resume',''].join('\n'))
   }
